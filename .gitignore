@@ -1,0 +1,7 @@
+# Binary ephemeris files downloaded by Skyfield
+*.bsp
+
+# Python virtual environment & cache
+.venv/
+__pycache__/
+*.pyc
