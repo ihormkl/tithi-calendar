@@ -1,0 +1,18 @@
+[tools]
+python = "3.12"
+uv = "latest"
+
+[env]
+_.python.venv = { path = ".venv", create = true }
+LOCATION_LAT = "52.2297"
+LOCATION_LON = "21.0122"
+LOCATION_TZ = "Europe/Warsaw"
+
+[tasks.setup]
+description = "Install project dependencies into virtual environment"
+run = "uv pip install -r pyproject.toml"
+
+[tasks.calc]
+description = "Run Vedic hygiene calendar generator"
+run = ".venv/bin/python main.py"
+
