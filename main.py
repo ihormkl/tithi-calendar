@@ -110,11 +110,9 @@ def generate_tithi_calendar(count_tithis: int = 30, output_filename: str = "hygi
     now = datetime.datetime.now(LOCAL_TZ)
     current_jd = dt_to_jd(now)
     
-    # Identify current Tithi
     current_elongation = get_elongation(current_jd)
     start_tithi_num = int(current_elongation // 12) + 1
 
-    # Find the start boundary of the current Tithi
     start_angle = ((start_tithi_num - 1) * 12.0) % 360.0
     tithi_start_jd = find_tithi_boundary(start_angle, current_jd, search_forward=False)
 
@@ -122,8 +120,7 @@ def generate_tithi_calendar(count_tithis: int = 30, output_filename: str = "hygi
     cursor_jd = tithi_start_jd
 
     for i in range(count_tithis):
-        # Calculate current tithi number in cycle (1 to 30, Amanta system)
-        elong = get_elongation(cursor_jd + 0.001)  # small offset to step into tithi
+        elong = get_elongation(cursor_jd + 0.001)
         tithi_num = int(elong // 12) + 1
         
         end_angle = (tithi_num * 12.0) % 360.0
@@ -132,7 +129,6 @@ def generate_tithi_calendar(count_tithis: int = 30, output_filename: str = "hygi
         tithi_start_dt = jd_to_dt(cursor_jd)
         tithi_end_dt = jd_to_dt(tithi_end_jd)
 
-        # Check if any sunrise occurs WITHIN this Tithi's lifetime
         start_date = tithi_start_dt.date()
         end_date = tithi_end_dt.date() + datetime.timedelta(days=1)
         
@@ -149,7 +145,6 @@ def generate_tithi_calendar(count_tithis: int = 30, output_filename: str = "hygi
                 break
             check_date += datetime.timedelta(days=1)
 
-        # Base record (Tithi level data)
         row = {
             "tithi_number": tithi_num,
             "tithi_phase": "Shukla" if tithi_num <= 15 else "Krishna",
@@ -164,20 +159,21 @@ def generate_tithi_calendar(count_tithis: int = 30, output_filename: str = "hygi
             "auspicious_time": None
         }
 
-        # Calculate overall rating and auspicious window
         if matching_sunrise:
             w_status = row["weekday_status"]
             is_fav = row["tithi_favorable"]
+
             if w_status == "FORBIDDEN":
                 row["overall_rating"] = "NOT_RECOMMENDED"
+            elif w_status == "AVOID":
+                row["overall_rating"] = "NEUTRAL_OR_AVOID"
             elif w_status == "IDEAL" and is_fav:
                 row["overall_rating"] = "PERFECT"
-            elif is_fav:
+            elif w_status == "NEUTRAL" and is_fav:
                 row["overall_rating"] = "GOOD"
             else:
                 row["overall_rating"] = "NEUTRAL_OR_AVOID"
 
-            # Calculate auspicious time range for PERFECT and GOOD days
             if row["overall_rating"] in {"PERFECT", "GOOD"} and matching_sunset:
                 auspicious_start = max(matching_sunrise, tithi_start_dt)
                 auspicious_end = min(matching_sunset, tithi_end_dt)
@@ -186,7 +182,7 @@ def generate_tithi_calendar(count_tithis: int = 30, output_filename: str = "hygi
                     row["auspicious_time"] = f"{auspicious_start.strftime('%H:%M:%S')} - {auspicious_end.strftime('%H:%M:%S')}"
 
         records.append(row)
-        cursor_jd = tithi_end_jd  # Move to next Tithi
+        cursor_jd = tithi_end_jd
 
     df = pd.DataFrame(records)
     df.to_csv(output_filename, index=False, encoding="utf-8")
