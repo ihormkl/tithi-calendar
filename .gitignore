@@ -5,3 +5,6 @@
 .venv/
 __pycache__/
 *.pyc
+
+# Other
+.DS_Store
