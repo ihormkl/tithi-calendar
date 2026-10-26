@@ -145,9 +145,11 @@ def generate_tithi_calendar(count_tithis: int = 30, output_filename: str = "hygi
                 break
             check_date += datetime.timedelta(days=1)
 
+        tithi_phase_val = "Shukla" if tithi_num <= 15 else "Krishna"
+
         row = {
             "tithi_number": tithi_num,
-            "tithi_phase": "Shukla" if tithi_num <= 15 else "Krishna",
+            "tithi_phase": tithi_phase_val,
             "tithi_start": tithi_start_dt.strftime("%Y-%m-%d %H:%M:%S"),
             "tithi_end": tithi_end_dt.strftime("%Y-%m-%d %H:%M:%S"),
             "udaya_sunrise": matching_sunrise.strftime("%Y-%m-%d %H:%M:%S") if matching_sunrise else None,
@@ -162,19 +164,28 @@ def generate_tithi_calendar(count_tithis: int = 30, output_filename: str = "hygi
         if matching_sunrise:
             w_status = row["weekday_status"]
             is_fav = row["tithi_favorable"]
+            is_shukla = (tithi_phase_val == "Shukla")
 
             if w_status == "FORBIDDEN":
-                row["overall_rating"] = "NOT_RECOMMENDED"
+                row["overall_rating"] = "FORBIDDEN"
             elif w_status == "AVOID":
-                row["overall_rating"] = "NEUTRAL_OR_AVOID"
-            elif w_status == "IDEAL" and is_fav:
-                row["overall_rating"] = "PERFECT"
-            elif w_status == "NEUTRAL" and is_fav:
-                row["overall_rating"] = "GOOD"
-            else:
-                row["overall_rating"] = "NEUTRAL_OR_AVOID"
+                row["overall_rating"] = "AVOID"
 
-            if row["overall_rating"] in {"PERFECT", "GOOD"} and matching_sunset:
+            elif w_status == "IDEAL" and is_fav and is_shukla:
+                row["overall_rating"] = "PERFECT"
+            elif w_status == "IDEAL" and is_fav and not is_shukla:
+                row["overall_rating"] = "GOOD"
+            elif w_status == "IDEAL" and not is_fav:
+                row["overall_rating"] = "ACCEPTABLE"
+
+            elif w_status == "NEUTRAL" and is_fav and is_shukla:
+                row["overall_rating"] = "OPTIMAL"
+            elif w_status == "NEUTRAL" and is_fav and not is_shukla:
+                row["overall_rating"] = "NEUTRAL"
+            else:
+                row["overall_rating"] = "UNFAVORABLE"
+
+            if row["overall_rating"] in {"PERFECT", "GOOD", "OPTIMAL", "ACCEPTABLE", "NEUTRAL"} and matching_sunset:
                 auspicious_start = max(matching_sunrise, tithi_start_dt)
                 auspicious_end = min(matching_sunset, tithi_end_dt)
                 
