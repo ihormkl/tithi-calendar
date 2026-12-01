@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shaucha panchang</title>
+<style>
+:root {
+  --paper: #eceff4; --card: #f8f9fb; --ink: #1a2133; --muted: #5a6479; --line: #cdd3df;
+  --moon-lit: #f6efcf; --moon-dark: #2a3350;
+  --best: #17695e; --good: #3f8a69; --fair: #a98a26; --poor: #7a8499; --bad: #9b3347; --info: #3d5a99; --plain: #8a93a6;
+  --focus: #3d5a99;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #11151f; --card: #181e2b; --ink: #e5e8f1; --muted: #98a2b8; --line: #2c3548;
+    --moon-lit: #f1e8bf; --moon-dark: #0b0e16;
+    --best: #4cc2ae; --good: #6cc597; --fair: #d6b655; --poor: #8d97ad; --bad: #e07a8f; --info: #8fa8e6; --plain: #6f7a92;
+    --focus: #8fa8e6; color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+h1, h2, h3 { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; font-weight: 600; margin: 0; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 24px 16px 48px; }
+.top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 12px; margin-bottom: 20px; }
+.top h1 { font-size: 28px; line-height: 1.15; }
+.top p { margin: 4px 0 0; color: var(--muted); }
+.nav { display: flex; align-items: center; gap: 8px; }
+.nav h2 { font-size: 20px; min-width: 9.5em; text-align: center; }
+.nav button { width: 36px; height: 36px; border: 1px solid var(--line); background: var(--card); border-radius: 50%; cursor: pointer; font-size: 18px; }
+.nav button:disabled { opacity: .35; cursor: default; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
+.dow, .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.dow span { text-align: center; color: var(--muted); font-size: 13px; padding-bottom: 4px; }
+.cell, .blank { min-height: 84px; }
+.cell { position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between;
+  padding: 6px 7px; text-align: left; background: var(--card); border: 1px solid var(--line);
+  border-left: 4px solid var(--tone, var(--line)); border-radius: 6px; cursor: pointer; }
+.cell[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: -1px; }
+.cell.today .num::after { content: " today"; font-size: 11px; font-weight: 400; color: var(--muted); }
+.cell.dim { opacity: .45; }
+.num { font-weight: 600; font-variant-numeric: tabular-nums; }
+.cell .moon { align-self: flex-end; }
+.mark { display: none; }
+.lbl { font-size: 12px; color: var(--tone, var(--muted)); font-weight: 600; line-height: 1.1; }
+.moon-dark { fill: var(--moon-dark); stroke: var(--line); stroke-width: .8; } .moon-lit { fill: var(--moon-lit); }
+.t-best { --tone: var(--best); } .t-good { --tone: var(--good); } .t-fair { --tone: var(--fair); }
+.t-poor { --tone: var(--poor); } .t-bad { --tone: var(--bad); } .t-info { --tone: var(--info); } .t-plain { --tone: var(--plain); }
+.legend { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 0; margin: 16px 0 8px; font-size: 13px; }
+.legend li { display: flex; align-items: center; gap: 6px; }
+.legend i { width: 4px; height: 14px; border-radius: 2px; background: var(--tone); }
+.filter { display: inline-flex; gap: 8px; align-items: center; font-size: 14px; color: var(--muted); }
+.sheet { position: sticky; top: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
+.sheet h3 { font-size: 20px; }
+.sheet .sub { color: var(--muted); margin: 2px 0 12px; }
+.badge { display: inline-block; padding: 2px 10px; border-radius: 99px; font-weight: 600; font-size: 13px; color: var(--paper); background: var(--tone, var(--plain)); }
+.head { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 16px 0 0; }
+dt { color: var(--muted); } dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.note { margin: 12px 0 0; padding: 8px 10px; border-radius: 6px; background: var(--paper); font-size: 13px; color: var(--muted); }
+.tl { margin-top: 16px; }
+.tl .bar { position: relative; height: 34px; background: var(--paper); border-radius: 4px; overflow: hidden; }
+.tl .bar b { position: absolute; display: block; }
+.tl .day { top: 0; bottom: 0; background: color-mix(in srgb, var(--fair) 22%, transparent); }
+.tl .tithi { top: 20px; height: 8px; background: var(--info); border-radius: 2px; }
+.tl .use { top: 5px; height: 10px; background: var(--best); border-radius: 2px; }
+.tl .ticks { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 3px; font-variant-numeric: tabular-nums; }
+.tl .key { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); margin-top: 6px; }
+.tl .key span::before { content: ""; display: inline-block; width: 10px; height: 6px; margin-right: 5px; border-radius: 2px; vertical-align: middle; background: var(--k); }
+.empty { color: var(--muted); }
+@media (max-width: 860px) {
+  .layout { grid-template-columns: 1fr; } .sheet { position: static; }
+  .cell, .blank { min-height: 62px; } .full { display: none; } .mark { display: inline; font-size: 13px; }
+  .cell .moon { width: 18px; height: 18px; }
+}
+@media (prefers-reduced-motion: no-preference) { .sheet { transition: opacity .12s; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div><h1 id="title"></h1><p id="sub"></p></div>
+    <div class="nav">
+      <button id="prev" aria-label="Previous month">&#8249;</button>
+      <h2 id="month" aria-live="polite"></h2>
+      <button id="next" aria-label="Next month">&#8250;</button>
+    </div>
+  </header>
+  <div class="layout">
+    <section aria-label="Calendar">
+      <div class="dow" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+      <div id="grid" class="grid"></div>
+      <ul id="legend" class="legend"></ul>
+      <label class="filter"><input type="checkbox" id="only"> Highlight only days with a usable window</label>
+    </section>
+    <aside id="sheet" class="sheet" aria-live="polite"></aside>
+  </div>
+</div>
+<script>
+const DATA = /*__DATA__*/null;
+const $ = (id) => document.getElementById(id);
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const WEEKDAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const days = DATA.days, meta = DATA.meta;
+const byDate = new Map(days.map((r) => [r.date, r]));
+const ratingInfo = new Map(meta.ratings.map((r) => [r.label, r]));
+const months = [...new Set(days.map((r) => r.date.slice(0, 7)))];
+const MARK = { best: "\u2713\u2713", good: "\u2713", fair: "~", plain: "", info: "\u25cf", poor: "\u2013", bad: "\u2715" };
+const nice = (s) => s.charAt(0) + s.slice(1).toLowerCase();
+const tone = (r) => (ratingInfo.get(r.overall_rating) || {}).tone || "plain";
+const usable = (r) => !!r.auspicious_time;
+
+const now = new Date();
+const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+let mi = Math.max(0, months.indexOf(todayStr.slice(0, 7)));
+let selected = byDate.has(todayStr) ? todayStr : days[0] && days[0].date;
+
+function moonSvg(n, size) {
+  // Lit fraction from the middle of tithi n: elongation 12(n-1)+6 degrees. Waxing (Shukla) is lit on the right.
+  let e = n === 15 ? 180 : n === 30 ? 0 : (n - 1) * 12 + 6;
+  const waxing = e <= 180, a = waxing ? e : 360 - e, r = 10;
+  const rx = Math.abs(r * Math.cos((a * Math.PI) / 180)).toFixed(2);
+  const path = `M12 ${12 - r} A${r} ${r} 0 0 1 12 ${12 + r} A${rx} ${r} 0 0 ${a < 90 ? 0 : 1} 12 ${12 - r}Z`;
+  const flip = waxing ? "" : ' transform="translate(24 0) scale(-1 1)"';
+  return `<svg class="moon" viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true"><circle class="moon-dark" cx="12" cy="12" r="${r}"/><path class="moon-lit" d="${path}"${flip}/></svg>`;
+}
+
+function minutes(stamp, dateStr) {           // minutes since local midnight of dateStr, DST-agnostic
+  const p = (s) => { const m = s.match(/(\d+)-(\d+)-(\d+)[ T](\d+):(\d+)(?::(\d+))?/); return Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)); };
+  return (p(stamp) - p(dateStr + " 00:00:00")) / 60000;
+}
+const hm = (stamp) => stamp.slice(11, 16);
+const pct = (m) => Math.min(100, Math.max(0, (m / 1440) * 100));
+
+function renderGrid() {
+  const [y, m] = months[mi].split("-").map(Number);
+  $("month").textContent = `${MONTHS[m - 1]} ${y}`;
+  $("prev").disabled = mi === 0; $("next").disabled = mi === months.length - 1;
+  const lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
+  const count = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const cells = Array(lead).fill(null);
+  for (let d = 1; d <= count; d++) {
+    const key = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`, r = byDate.get(key);
+    cells.push(r ? { key, d, r } : null);
+  }
+  while (cells.length % 7) cells.push(null);
+  const cellHtml = ({ key, d, r }) => {
+    const dim = $("only").checked && !usable(r) ? " dim" : "";
+    return `<button class="cell t-${tone(r)}${dim}${key === todayStr ? " today" : ""}" data-date="${key}" aria-pressed="${key === selected}" ` +
+      `aria-label="${d} ${MONTHS[m - 1]}, ${nice(r.overall_rating)}, ${r.tithi_name}">` +
+      `<span class="num">${d}</span>${moonSvg(r.tithi_number, 26)}<span class="lbl"><span class="full">${nice(r.overall_rating)}</span><span class="mark" aria-hidden="true">${MARK[tone(r)]}</span></span></button>`;
+  };
+  let html = "";
+  for (let w = 0; w < cells.length; w += 7) {          // skip weeks with no data (e.g. before the first calculated day)
+    const week = cells.slice(w, w + 7);
+    if (week.some(Boolean)) html += week.map((c) => (c ? cellHtml(c) : '<div class="blank"></div>')).join("");
+  }
+  $("grid").innerHTML = html;
+}
+
+function renderSheet() {
+  const r = byDate.get(selected), box = $("sheet");
+  if (!r) { box.innerHTML = '<p class="empty">Pick a day to see its tithi and times.</p>'; return; }
+  const [y, m, d] = r.date.split("-").map(Number);
+  const wd = WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+  const info = ratingInfo.get(r.overall_rating) || {};
+  const rows = [["Sunrise", hm(r.udaya_sunrise)], ["Sunset", r.following_sunset ? hm(r.following_sunset) : "none"],
+    ["Tithi begins", r.tithi_start.slice(5, 16)], ["Tithi ends", r.tithi_end.slice(5, 16)],
+    ["Usable window", usable(r) ? r.auspicious_time.replace(/:00(?= |$)/g, "") : "none"]];
+  if (r.weekday_status != null) rows.push(["Weekday", nice(r.weekday_status)]);
+  if (r.tithi_favorable != null) rows.push(["Tithi favorable", r.tithi_favorable ? "Yes" : "No"]);
+  if (r.uposatha) rows.push(["Observance", r.uposatha]);
+  const notes = [];
+  if (r.tithi_repeated) notes.push("This tithi also held at the previous sunrise, so it lasts two days.");
+  if (r.skipped_tithis) notes.push(`${r.skipped_tithis} began and ended between sunrises, so no day carries it.`);
+  const sunMin = minutes(r.udaya_sunrise, r.date), setMin = r.following_sunset ? minutes(r.following_sunset, r.date) : 1440;
+  const bar = (a, b, cls) => `<b class="${cls}" style="left:${pct(a)}%;width:${Math.max(0, pct(b) - pct(a))}%"></b>`;
+  let use = "";
+  if (usable(r)) { const [a, b] = r.auspicious_time.split(" - "); use = bar(minutes(r.date + " " + a, r.date), minutes(r.date + " " + b, r.date), "use"); }
+  box.innerHTML = `
+    <div class="head"><div><h3>${wd} ${d} ${MONTHS[m - 1]}</h3><p class="sub">${r.tithi_name}, tithi ${r.tithi_number}</p></div>${moonSvg(r.tithi_number, 44)}</div>
+    <span class="badge t-${tone(r)}">${nice(r.overall_rating)}</span>
+    ${info.description ? `<p class="sub" style="margin-top:8px">${info.description}</p>` : ""}
+    <div class="tl" role="img" aria-label="Timeline of the day: daylight ${hm(r.udaya_sunrise)} to ${r.following_sunset ? hm(r.following_sunset) : "end of day"}">
+      <div class="bar">${bar(sunMin, setMin, "day")}${bar(minutes(r.tithi_start, r.date), minutes(r.tithi_end, r.date), "tithi")}${use}</div>
+      <div class="ticks"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+      <div class="key"><span style="--k:var(--fair)">Daylight</span><span style="--k:var(--info)">Tithi</span>${usable(r) ? '<span style="--k:var(--best)">Usable</span>' : ""}</div>
+    </div>
+    <dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>
+    ${notes.map((n) => `<p class="note">${n}</p>`).join("")}
+    <p class="sub" style="margin-top:14px;font-size:12px">All times local (${meta.timezone}).</p>`;
+}
+
+$("title").textContent = meta.title;
+$("sub").textContent = `Based on the tithi and weekday at sunrise. Calculated ${meta.generated_at}.`;
+$("legend").innerHTML = meta.ratings.map((r) => `<li class="t-${r.tone}" title="${r.description}"><i></i>${MARK[r.tone] ? MARK[r.tone] + " " : ""}${nice(r.label)}</li>`).join("");
+$("prev").onclick = () => { mi--; renderGrid(); };
+$("next").onclick = () => { mi++; renderGrid(); };
+$("only").onchange = renderGrid;
+$("grid").addEventListener("click", (ev) => {
+  const b = ev.target.closest(".cell"); if (!b) return;
+  selected = b.dataset.date; renderGrid(); renderSheet();
+  const again = document.querySelector(`.cell[data-date="${selected}"]`); if (again) again.focus();
+});
+renderGrid(); renderSheet();
+</script>
+</body>
+</html>
