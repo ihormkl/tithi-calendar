@@ -1,13 +1,19 @@
 [project]
 name = "shaucha-panchang"
-version = "0.1.0"
+version = "0.2.0"
 description = "Vedic astrology hygiene calendar calculation engine"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "pyswisseph>=2.10.0",
     "skyfield>=1.49",
-    "pytz>=2024.1",
-    "pandas>=2.2.0"
+    "pandas>=2.2.0",
+    "tzdata>=2024.1",   # zoneinfo database on Windows; replaces pytz
 ]
 
+[dependency-groups]
+dev = ["pytest>=8.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
