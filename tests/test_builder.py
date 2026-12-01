@@ -1,0 +1,101 @@
+from datetime import date
+
+import pandas as pd
+
+from shaucha.astro import TithiEngine
+from shaucha.builder import COLUMN_ORDER, build_calendar, skipped_between
+from shaucha.config import Location
+from shaucha.perf import REGISTRY
+from shaucha.rules import BUDDHIST_UPOSATHA, HINDU_SHAUCHA
+
+from .fakes import FixedSun, MeeusEphemeris
+
+LOC = Location()
+ENGINE = TithiEngine(MeeusEphemeris())
+
+
+def make(ruleset=HINDU_SHAUCHA, days=60, start=date(2026, 10, 26)):
+    return build_calendar(start=start, days=days, location=LOC, ruleset=ruleset, engine=ENGINE, sun=FixedSun())
+
+
+def test_skipped_between():
+    assert skipped_between(5, 6) == []
+    assert skipped_between(5, 5) == []          # vriddhi: repeated tithi is not a skip
+    assert skipped_between(5, 7) == [6]
+    assert skipped_between(29, 1) == [30]       # wraps 29 -> (30) -> 1
+    assert skipped_between(30, 2) == [1]
+
+
+def test_one_row_per_day_and_original_columns_in_order():
+    df = make()
+    assert len(df) == 60 and df["date"].is_unique
+    original = ["tithi_number", "tithi_phase", "tithi_start", "tithi_end", "udaya_sunrise",
+                "following_sunset", "tithi_favorable", "weekday", "weekday_status",
+                "overall_rating", "auspicious_time"]
+    cols = [c for c in df.columns if c in original]
+    assert cols == original
+    assert list(df.columns[:len(COLUMN_ORDER)]) == [c for c in COLUMN_ORDER if c in df.columns]
+
+
+def test_first_day_matches_project_csv_row():
+    row = make(days=3).iloc[0]
+    assert row["date"] == "2026-10-26" and row["weekday"] == "Monday"
+    assert row["tithi_number"] == 16 and row["tithi_phase"] == "Krishna"
+    assert row["weekday_status"] == "NEUTRAL" and row["tithi_favorable"] == False  # noqa: E712
+    assert row["overall_rating"] == "UNFAVORABLE"       # CSV in the repo is stale: it says NEUTRAL_OR_AVOID
+
+
+def test_tithi_advance_invariant_vriddhi_kshaya_accounting():
+    df = make(days=120)
+    nums = df["tithi_number"].tolist()
+    advance = sum((b - a) % 30 for a, b in zip(nums, nums[1:]))
+    skipped = int(df["skipped_tithis"].iloc[1:].notna().sum())
+    # each day advances 1 tithi, +1 per kshaya, -1 per vriddhi
+    assert advance == (len(df) - 1) + skipped - int(df["tithi_repeated"].iloc[1:].sum())
+    assert all((b - a) % 30 in (0, 1, 2) for a, b in zip(nums, nums[1:]))
+    assert skipped >= 1 and int(df["tithi_repeated"].sum()) >= 1      # 4 months always contain both kinds
+
+
+def test_repeated_flag_and_skip_list_agree_with_numbers():
+    df = make(days=120)
+    for i in range(1, len(df)):
+        a, b = df.iloc[i - 1]["tithi_number"], df.iloc[i]["tithi_number"]
+        assert bool(df.iloc[i]["tithi_repeated"]) == (a == b)
+        assert pd.notna(df.iloc[i]["skipped_tithis"]) == ((b - a) % 30 == 2)
+
+
+def test_auspicious_window_only_for_usable_ratings_and_inside_daylight():
+    df = make()
+    usable = {r.label for r in HINDU_SHAUCHA.ratings if r.usable}
+    for _, r in df.iterrows():
+        if r["overall_rating"] not in usable:
+            assert pd.isna(r["auspicious_time"])
+        elif pd.notna(r["auspicious_time"]):
+            a, b = r["auspicious_time"].split(" - ")
+            assert a >= r["udaya_sunrise"][11:] and b <= r["following_sunset"][11:] and a < b
+    assert df["auspicious_time"].notna().any()
+
+
+def test_tithi_contains_sunrise():
+    for _, r in make().iterrows():
+        assert r["tithi_start"] <= r["udaya_sunrise"] <= r["tithi_end"]
+
+
+def test_buddhist_ruleset_columns():
+    df = make(BUDDHIST_UPOSATHA, days=30)
+    assert "uposatha" in df.columns and "tithi_favorable" not in df.columns
+    assert set(df["overall_rating"]) <= {"UPOSATHA", "ORDINARY"}
+    assert (df["ruleset"] == "buddhist").all()
+
+
+def test_dst_change_days_are_handled():
+    df = make(days=3, start=date(2026, 10, 24))        # Warsaw leaves DST on 2026-10-25
+    assert len(df) == 3 and df["udaya_sunrise"].str[11:16].eq("06:20").all()
+
+
+def test_timing_stages_recorded():
+    REGISTRY.reset()
+    make(days=5)
+    labels = dict(REGISTRY.rows())
+    assert labels["builder.tithi_bounds"].count == 6      # 5 days + 1 look-behind day
+    assert "builder.build_calendar" in labels
