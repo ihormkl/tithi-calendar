@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 
 import pandas as pd
 
@@ -158,3 +158,52 @@ def _row(f: DayFacts, location: Location, ruleset: RuleSet) -> dict:
     }
     row.update(result.details)                      # e.g. tithi_favorable, weekday_status
     return row
+
+
+# ---- tithi timeline ("rolling tithi CSV") ---------------------------------------------------
+
+TIMELINE_COLUMNS = ["tithi_number", "tithi_name", "tithi_phase", "tithi_start", "tithi_end",
+                    "duration_hours", "udaya_dates", "kshaya"]
+
+
+@timed_fn("builder.tithi_timeline")
+def build_tithi_timeline(*, start: date, days: int, location: Location,
+                         engine: TithiEngine, sun: SunProvider) -> pd.DataFrame:
+    """Consecutive tithis covering local midnight of ``start`` up to local midnight after the last day.
+
+    One row per tithi (not per day): exact start/end, the dates whose sunrise falls inside it
+    (``udaya_dates``: two dates = vriddhi) and ``kshaya`` = True when no sunrise falls inside.
+    The first and last rows usually begin before / end after the range, that is intended.
+    """
+    if days < 1:
+        raise ValueError("days must be >= 1")
+    tz = location.tz
+    end = start + timedelta(days=days - 1)
+    ensure_covered(start - timedelta(days=1), end + timedelta(days=3))
+    t0 = datetime.combine(start, time.min, tzinfo=tz)
+    t1 = datetime.combine(end + timedelta(days=1), time.min, tzinfo=tz)
+
+    with timed("builder.timeline_sun_events"):
+        events = sun.events(start - timedelta(days=1), end + timedelta(days=1), location)
+    sunrises = sorted(ev.sunrise for ev in events.values())
+
+    rows = []
+    jd, jd_end = dt_to_jd(t0), dt_to_jd(t1)
+    while True:
+        with timed("builder.timeline_tithi_bounds"):
+            span = engine.tithi_bounds(jd)
+        t_start, t_end = jd_to_dt(span.start_jd, tz), jd_to_dt(span.end_jd, tz)
+        udaya = [sr.date().isoformat() for sr in sunrises if t_start <= sr < t_end]
+        rows.append({
+            "tithi_number": span.number,
+            "tithi_name": tithi_name(span.number),
+            "tithi_phase": paksha(span.number),
+            "tithi_start": t_start.strftime(TS_FORMAT),
+            "tithi_end": t_end.strftime(TS_FORMAT),
+            "duration_hours": round((span.end_jd - span.start_jd) * 24.0, 2),
+            "udaya_dates": ", ".join(udaya) or None,
+            "kshaya": not udaya,
+        })
+        if span.end_jd >= jd_end:
+            return pd.DataFrame(rows, columns=TIMELINE_COLUMNS)
+        jd = span.end_jd + 0.01          # 14 min into the next tithi (tithis last >= ~19 h)

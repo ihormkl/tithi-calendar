@@ -1,9 +1,9 @@
-from datetime import date
+from datetime import date, datetime
 
 import pandas as pd
 
 from shaucha.astro import TithiEngine
-from shaucha.builder import COLUMN_ORDER, build_calendar, compute_day_facts, rate_days, skipped_between
+from shaucha.builder import COLUMN_ORDER, build_calendar, build_tithi_timeline, compute_day_facts, rate_days, skipped_between
 from shaucha.config import Location
 from shaucha.perf import REGISTRY
 from shaucha.rules import BUDDHIST_UPOSATHA, HINDU_SHAUCHA
@@ -133,3 +133,37 @@ def test_two_presets_share_facts():
     b = rate_days(facts, location=LOC, ruleset=BUDDHIST_UPOSATHA)
     assert a["tithi_number"].tolist() == b["tithi_number"].tolist()
     assert set(a["ruleset"]) == {"hindu"} and set(b["ruleset"]) == {"buddhist"}
+
+
+def timeline(days=60, start=date(2026, 10, 26)):
+    return build_tithi_timeline(start=start, days=days, location=LOC, engine=ENGINE, sun=FixedSun())
+
+
+def test_timeline_is_contiguous_and_covers_range():
+    tl = timeline()
+    fmt = "%Y-%m-%d %H:%M:%S"
+    starts = [datetime.strptime(x, fmt) for x in tl["tithi_start"]]
+    ends = [datetime.strptime(x, fmt) for x in tl["tithi_end"]]
+    assert starts[0] <= datetime(2026, 10, 26) and ends[-1] >= datetime(2026, 12, 25)
+    for a, b in zip(ends, starts[1:]):
+        assert abs((a - b).total_seconds()) <= 1                 # no gaps / overlaps
+    nums = tl["tithi_number"].tolist()
+    assert all(b == a % 30 + 1 for a, b in zip(nums, nums[1:]))   # every tithi, in order, incl. kshaya ones
+    assert tl["duration_hours"].between(18, 27.5).all()
+
+
+def test_timeline_agrees_with_calendar():
+    df, tl = make(days=60), timeline(days=60)
+    owner = {}
+    for _, r in tl.iterrows():
+        for d in (r["udaya_dates"].split(", ") if isinstance(r["udaya_dates"], str) else []):
+            owner[d] = r
+    for _, day in df.iterrows():
+        assert owner[day["date"]]["tithi_number"] == day["tithi_number"]
+    # a kshaya row is exactly a tithi that some later day lists as skipped
+    kshaya_names = set(tl.loc[tl["kshaya"], "tithi_name"])
+    for _, day in df.iloc[1:].iterrows():
+        if isinstance(day["skipped_tithis"], str):
+            assert day["skipped_tithis"] in kshaya_names
+    assert tl["kshaya"].any()
+    assert (tl["udaya_dates"].dropna().str.count(",") >= 1).any()        # a vriddhi tithi owns two dates
