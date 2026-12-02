@@ -8,16 +8,22 @@ tithi-per-row output this handles the two cases where tithis and days disagree:
   The old code only ever emitted the first day.
 * kshaya  - a short tithi starts and ends between two sunrises: no day carries it. It is listed
   in ``skipped_tithis`` on the next day instead of producing a row full of empty values.
+
+Two stages, so that several rule sets can share the (expensive) astronomy:
+
+1. ``compute_day_facts`` - sunrise/sunset, tithi span, neighbours, vriddhi/kshaya; done once.
+2. ``rate_days``         - applies one rule set to those facts; done once per preset.
 """
 
 from __future__ import annotations
 
 import logging
-from datetime import date, timedelta
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
 
 import pandas as pd
 
-from .astro import TithiEngine
+from .astro import TithiEngine, TithiSpan
 from .config import Location
 from .coverage import ensure_covered
 from .perf import timed, timed_fn
@@ -39,6 +45,19 @@ COLUMN_ORDER = [
 ]
 
 
+@dataclass(frozen=True, slots=True)
+class DayFacts:
+    """Everything astronomical about one civil day, independent of any rule set."""
+    date: date
+    sunrise: datetime
+    sunset: datetime | None
+    span: TithiSpan                 # the udaya tithi with its exact start/end
+    prev_tithi: int | None
+    next_tithi: int | None
+    skipped: tuple[int, ...]        # kshaya tithis since the previous sunrise
+    repeated: bool                  # vriddhi: same tithi as at the previous sunrise
+
+
 def skipped_between(previous: int, current: int) -> list[int]:
     """Tithis that began and ended between two consecutive sunrises (kshaya tithis).
     Same tithi on both days (vriddhi) or the normal next tithi -> nothing was skipped."""
@@ -51,67 +70,89 @@ def skipped_between(previous: int, current: int) -> list[int]:
     return skipped
 
 
-@timed_fn("builder.build_calendar")
-def build_calendar(*, start: date, days: int, location: Location, ruleset: RuleSet,
-                   engine: TithiEngine, sun: SunProvider) -> pd.DataFrame:
+@timed_fn("builder.day_facts")
+def compute_day_facts(*, start: date, days: int, location: Location,
+                      engine: TithiEngine, sun: SunProvider) -> list[DayFacts]:
     if days < 1:
         raise ValueError("days must be >= 1")
     end = start + timedelta(days=days - 1)
-    first = start - timedelta(days=1)               # one extra day so day 1 knows what came before
-    ensure_covered(first, end + timedelta(days=2))
+    first, last = start - timedelta(days=1), end + timedelta(days=1)   # neighbours for day 1 and day N
+    ensure_covered(first, last + timedelta(days=2))
 
     with timed("builder.sun_events"):
-        events = sun.events(first, end, location)
+        events = sun.events(first, last, location)
 
-    tz, rows = location.tz, []
-    previous: int | None = None
+    spans: dict[date, TithiSpan] = {}
     d = first
-    while d <= end:
+    while d <= last:
         ev = events.get(d)
         if ev is None:
             log.warning("no sunrise computed for %s (polar day/night?) - skipping", d)
-            previous = None
         else:
             with timed("builder.tithi_bounds"):
-                span = engine.tithi_bounds(dt_to_jd(ev.sunrise))
-            if d >= start:
-                with timed("builder.rate_day"):
-                    rows.append(_row(d, ev, span, previous, location, ruleset))
-            previous = span.number
+                spans[d] = engine.tithi_bounds(dt_to_jd(ev.sunrise))
         d += timedelta(days=1)
 
+    facts: list[DayFacts] = []
+    for i in range(days):
+        d = start + timedelta(days=i)
+        span = spans.get(d)
+        if span is None:
+            continue
+        prev, nxt = spans.get(d - timedelta(days=1)), spans.get(d + timedelta(days=1))
+        prev_n = prev.number if prev else None
+        skipped = tuple(skipped_between(prev_n, span.number)) if prev_n is not None else ()
+        facts.append(DayFacts(d, events[d].sunrise, events[d].sunset, span, prev_n,
+                              nxt.number if nxt else None, skipped, prev_n == span.number))
+    return facts
+
+
+@timed_fn("builder.rate_days")
+def rate_days(facts: list[DayFacts], *, location: Location, ruleset: RuleSet) -> pd.DataFrame:
+    rows = []
+    for f in facts:
+        with timed("builder.rate_day"):
+            rows.append(_row(f, location, ruleset))
     df = pd.DataFrame(rows)
     ordered = [c for c in COLUMN_ORDER if c in df.columns] + [c for c in df.columns if c not in COLUMN_ORDER]
     return df[ordered]
 
 
-def _row(d, ev, span, previous, location, ruleset) -> dict:
+@timed_fn("builder.build_calendar")
+def build_calendar(*, start: date, days: int, location: Location, ruleset: RuleSet,
+                   engine: TithiEngine, sun: SunProvider) -> pd.DataFrame:
+    """Convenience: facts + rating for a single rule set."""
+    facts = compute_day_facts(start=start, days=days, location=location, engine=engine, sun=sun)
+    return rate_days(facts, location=location, ruleset=ruleset)
+
+
+def _row(f: DayFacts, location: Location, ruleset: RuleSet) -> dict:
     tz = location.tz
-    t_start, t_end = jd_to_dt(span.start_jd, tz), jd_to_dt(span.end_jd, tz)
-    result = ruleset.evaluate(DayContext(d, d.weekday(), span.number))
+    t_start, t_end = jd_to_dt(f.span.start_jd, tz), jd_to_dt(f.span.end_jd, tz)
+    ctx = DayContext(f.date, f.date.weekday(), f.span.number, f.prev_tithi, f.next_tithi, f.skipped, f.repeated)
+    result = ruleset.evaluate(ctx)
     rating = result.rating
 
     window = None
-    if rating.usable and ev.sunset:
-        a, b = max(ev.sunrise, t_start), min(ev.sunset, t_end)
+    if rating.usable and f.sunset:
+        a, b = max(f.sunrise, t_start), min(f.sunset, t_end)
         if a < b:
             window = f"{a.strftime('%H:%M:%S')} - {b.strftime('%H:%M:%S')}"
 
-    skipped = skipped_between(previous, span.number) if previous is not None else []
     row = {
-        "date": d.isoformat(),
-        "tithi_number": span.number,
-        "tithi_phase": paksha(span.number),
+        "date": f.date.isoformat(),
+        "tithi_number": f.span.number,
+        "tithi_phase": paksha(f.span.number),
         "tithi_start": t_start.strftime(TS_FORMAT),
         "tithi_end": t_end.strftime(TS_FORMAT),
-        "udaya_sunrise": ev.sunrise.strftime(TS_FORMAT),
-        "following_sunset": ev.sunset.strftime(TS_FORMAT) if ev.sunset else None,
-        "weekday": WEEKDAY_NAMES[d.weekday()],
+        "udaya_sunrise": f.sunrise.strftime(TS_FORMAT),
+        "following_sunset": f.sunset.strftime(TS_FORMAT) if f.sunset else None,
+        "weekday": WEEKDAY_NAMES[f.date.weekday()],
         "overall_rating": rating.label,
         "auspicious_time": window,
-        "tithi_name": tithi_name(span.number),
-        "tithi_repeated": previous == span.number,
-        "skipped_tithis": ", ".join(tithi_name(n) for n in skipped) or None,
+        "tithi_name": tithi_name(f.span.number),
+        "tithi_repeated": f.repeated,
+        "skipped_tithis": ", ".join(tithi_name(n) for n in f.skipped) or None,
         "rating_score": rating.score,
         "ruleset": ruleset.name,
     }

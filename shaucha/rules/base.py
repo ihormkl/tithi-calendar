@@ -21,6 +21,10 @@ class DayContext:
     date: date
     weekday: int          # Monday = 0 ... Sunday = 6
     tithi: int            # tithi at sunrise (udaya tithi), 1..30
+    prev_tithi: int | None = None      # udaya tithi of the previous day
+    next_tithi: int | None = None      # udaya tithi of the next day
+    skipped: tuple[int, ...] = ()      # kshaya: tithis that began and ended between yesterday's sunrise and today's
+    repeated: bool = False             # vriddhi: same tithi as at yesterday's sunrise
 
     @property
     def paksha(self) -> str:
@@ -69,6 +73,26 @@ def weekday_in(*days: int) -> Predicate:
 
 def paksha_is(name: str) -> Predicate:
     return lambda ctx: ctx.paksha == name
+
+
+def prev_tithi_in(*numbers: int) -> Predicate:
+    wanted = frozenset(numbers)
+    return lambda ctx: ctx.prev_tithi in wanted
+
+
+def next_tithi_in(*numbers: int) -> Predicate:
+    wanted = frozenset(numbers)
+    return lambda ctx: ctx.next_tithi in wanted
+
+
+def skipped_any(*numbers: int) -> Predicate:
+    """True when at least one of these tithis was skipped (kshaya) before this sunrise."""
+    wanted = frozenset(numbers)
+    return lambda ctx: bool(wanted.intersection(ctx.skipped))
+
+
+def is_repeated(flag: bool = True) -> Predicate:
+    return lambda ctx: ctx.repeated == flag
 
 
 @dataclass(frozen=True, slots=True)

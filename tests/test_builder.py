@@ -3,7 +3,7 @@ from datetime import date
 import pandas as pd
 
 from shaucha.astro import TithiEngine
-from shaucha.builder import COLUMN_ORDER, build_calendar, skipped_between
+from shaucha.builder import COLUMN_ORDER, build_calendar, compute_day_facts, rate_days, skipped_between
 from shaucha.config import Location
 from shaucha.perf import REGISTRY
 from shaucha.rules import BUDDHIST_UPOSATHA, HINDU_SHAUCHA
@@ -97,5 +97,39 @@ def test_timing_stages_recorded():
     REGISTRY.reset()
     make(days=5)
     labels = dict(REGISTRY.rows())
-    assert labels["builder.tithi_bounds"].count == 6      # 5 days + 1 look-behind day
+    assert labels["builder.tithi_bounds"].count == 7      # 5 days + 1 look-behind + 1 look-ahead day
     assert "builder.build_calendar" in labels
+
+
+def test_day_facts_neighbours_vriddhi_kshaya():
+    facts = compute_day_facts(start=date(2026, 10, 26), days=120, location=LOC, engine=ENGINE, sun=FixedSun())
+    assert len(facts) == 120
+    for a, b in zip(facts, facts[1:]):
+        assert a.next_tithi == b.span.number and b.prev_tithi == a.span.number
+        assert b.repeated == (a.span.number == b.span.number)
+        assert (len(b.skipped) == 1) == ((b.span.number - a.span.number) % 30 == 2)
+    assert any(f.repeated for f in facts) and any(f.skipped for f in facts)
+
+
+def test_rules_receive_neighbour_context():
+    seen = []
+
+    class Spy:
+        name, title, ratings, tags = "spy", "Spy", (), ()
+
+        def evaluate(self, ctx):
+            seen.append(ctx)
+            return HINDU_SHAUCHA.evaluate(ctx)
+
+    facts = compute_day_facts(start=date(2026, 10, 26), days=10, location=LOC, engine=ENGINE, sun=FixedSun())
+    rate_days(facts, location=LOC, ruleset=Spy())
+    assert [c.next_tithi for c in seen[:-1]] == [c.tithi for c in seen[1:]]
+    assert seen[0].prev_tithi is not None and seen[-1].next_tithi is not None
+
+
+def test_two_presets_share_facts():
+    facts = compute_day_facts(start=date(2026, 10, 26), days=20, location=LOC, engine=ENGINE, sun=FixedSun())
+    a = rate_days(facts, location=LOC, ruleset=HINDU_SHAUCHA)
+    b = rate_days(facts, location=LOC, ruleset=BUDDHIST_UPOSATHA)
+    assert a["tithi_number"].tolist() == b["tithi_number"].tolist()
+    assert set(a["ruleset"]) == {"hindu"} and set(b["ruleset"]) == {"buddhist"}
