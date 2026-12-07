@@ -19,7 +19,7 @@ from shaucha.builder import build_calendar
 from shaucha.config import ARCHIVE_DIR, DATA_DIR, SWISSEPH_PATH, Location
 from shaucha.export import render_html
 from shaucha.perf import REGISTRY
-from shaucha.rules import RULESETS, get_ruleset
+from shaucha.rules import get_ruleset, load_presets
 from shaucha.sun import SkyfieldSun
 
 log = logging.getLogger("shaucha")
@@ -29,7 +29,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Vedic hygiene calendar (tithi + weekday at sunrise)")
     p.add_argument("--days", type=int, default=60, help="number of days to calculate (default 60)")
     p.add_argument("--start", type=date.fromisoformat, help="first day, YYYY-MM-DD (default: today, local)")
-    p.add_argument("--ruleset", choices=sorted(RULESETS), default="hindu")
+    p.add_argument("--ruleset", choices=sorted(load_presets()), default="hindu")
     p.add_argument("-o", "--output", type=Path, default=Path("hygiene_calendar.csv"))
     p.add_argument("--html", type=Path, default=Path("web/index.html"), help="static page to render")
     p.add_argument("--no-html", action="store_true")

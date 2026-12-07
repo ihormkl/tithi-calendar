@@ -1,0 +1,114 @@
+# Hindu shaucha (kshaura: hair, beard, nails) - a faithful port of the original if/elif logic.
+# The tithi and weekday sets are tradition-dependent (sources differ, notably on Ekadashi,
+# Monday and Saturday): edit the [sets] below. tests/test_rules.py pins this file to a verbatim
+# copy of the original logic, so update that test too if you change the rules on purpose.
+#
+# How rules work: [[rules]] are checked top to bottom, the FIRST match decides the rating.
+# See shaucha/rules/loader.py and conditions.py for everything you can use.
+
+[preset]
+name = "hindu"
+label = "Hindu"
+title = "Hindu shaucha (haircut, shaving, nails)"
+default_rating = "UNFAVORABLE"          # neutral weekday + unfavorable tithi
+
+[sets]
+# Dwitiya, Tritiya, Panchami, Saptami, Dashami, Trayodashi - in both fortnights (n and n + 15)
+favorable_tithis = [2, 3, 5, 7, 10, 13, 17, 18, 20, 22, 25, 28]
+ideal_days = ["wed", "fri"]
+neutral_days = ["mon", "sat"]
+avoid_days = ["tue", "sun"]
+forbidden_days = ["thu"]
+
+# Scores give an explicit ordering the old string labels lacked.
+# OPTIMAL > GOOD is an assumption (the old code never ranked them).
+[ratings.PERFECT]
+score = 5
+usable = true
+tone = "best"
+description = "Ideal weekday, favorable tithi, waxing fortnight"
+
+[ratings.OPTIMAL]
+score = 4
+usable = true
+tone = "best"
+description = "Neutral weekday, favorable tithi, waxing fortnight"
+
+[ratings.GOOD]
+score = 3
+usable = true
+tone = "good"
+description = "Ideal weekday, favorable tithi, waning fortnight"
+
+[ratings.ACCEPTABLE]
+score = 2
+usable = true
+tone = "fair"
+description = "Ideal weekday, tithi not on the favorable list"
+
+[ratings.NEUTRAL]
+score = 1
+usable = true
+tone = "fair"
+description = "Neutral weekday, favorable tithi, waning fortnight"
+
+[ratings.UNFAVORABLE]
+score = 0
+usable = false
+tone = "poor"
+description = "Neutral weekday and tithi not favorable"
+
+[ratings.AVOID]
+score = -1
+usable = false
+tone = "poor"
+description = "Tuesday or Sunday"
+
+[ratings.FORBIDDEN]
+score = -2
+usable = false
+tone = "bad"
+description = "Thursday"
+
+# ---- rules: first match wins -------------------------------------------------------------
+[[rules]]
+rating = "FORBIDDEN"
+when = { weekday = "@forbidden_days" }
+
+[[rules]]
+rating = "AVOID"
+when = { weekday = "@avoid_days" }
+
+[[rules]]
+rating = "PERFECT"
+when = { weekday = "@ideal_days", tithi = "@favorable_tithis", paksha = "shukla" }
+
+[[rules]]
+rating = "GOOD"
+when = { weekday = "@ideal_days", tithi = "@favorable_tithis", paksha = "krishna" }
+
+[[rules]]
+rating = "ACCEPTABLE"                   # ideal weekday, tithi not favorable
+when = { weekday = "@ideal_days" }
+
+[[rules]]
+rating = "OPTIMAL"
+when = { weekday = "@neutral_days", tithi = "@favorable_tithis", paksha = "shukla" }
+
+[[rules]]
+rating = "NEUTRAL"
+when = { weekday = "@neutral_days", tithi = "@favorable_tithis", paksha = "krishna" }
+
+# ---- extra CSV columns -------------------------------------------------------------------
+[[columns]]
+name = "tithi_favorable"
+when = { tithi = "@favorable_tithis" }
+
+[[columns]]
+name = "weekday_status"
+cases = [
+  { when = { weekday = "@ideal_days" },     value = "IDEAL" },
+  { when = { weekday = "@neutral_days" },   value = "NEUTRAL" },
+  { when = { weekday = "@avoid_days" },     value = "AVOID" },
+  { when = { weekday = "@forbidden_days" }, value = "FORBIDDEN" },
+]

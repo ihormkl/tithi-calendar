@@ -29,4 +29,4 @@ def test_no_archive_no_html_flags(tmp_path):
             "--no-archive", "--archive-dir", str(tmp_path / "arch"), "--ruleset", "buddhist"]
     assert run(argv, engine=TithiEngine(MeeusEphemeris()), sun=FixedSun()) == 0
     assert not (tmp_path / "arch").exists()
-    assert "uposatha" in pd.read_csv(tmp_path / "c.csv").columns
+    assert "tags" in pd.read_csv(tmp_path / "c.csv").columns

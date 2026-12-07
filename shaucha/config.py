@@ -36,3 +36,4 @@ class Location:
 DATA_DIR = Path(os.getenv("SHAUCHA_DATA_DIR", "data"))        # skyfield de421.bsp lives here
 ARCHIVE_DIR = Path(os.getenv("SHAUCHA_ARCHIVE_DIR", "archive"))
 SWISSEPH_PATH = os.getenv("SWISSEPH_PATH", "")                # folder with Swiss Ephemeris files (optional)
+PRESETS_DIR = Path(os.getenv("SHAUCHA_PRESETS_DIR", Path(__file__).resolve().parent.parent / "presets"))

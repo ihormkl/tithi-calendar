@@ -1,0 +1,79 @@
+# Buddhist preset - a STARTER to edit, not a finished tradition.
+#
+# Buddhist observances are marks ("tags"), not a good/bad scale, so this preset tags days and
+# keeps the rating minimal (UPOSATHA vs ORDINARY). Every matching tag is added to the day.
+#
+# Caveat: real Buddhist calendars (Thai, Sinhala, Burmese, Tibetan Phugpa ...) compute lunar
+# days with their own rules and can differ from "tithi at sunrise" by +-1 day. Here each day
+# is tagged by its udaya tithi. Condition keys: tithi, paksha, weekday, prev_tithi, next_tithi,
+# skipped (kshaya), repeated (vriddhi), all / any / not. Tithi numbers: 1-15 Shukla (15 = full
+# moon), 16-30 Krishna (30 = new moon); Krishna Ashtami = 23.
+
+[preset]
+name = "buddhist"
+label = "Buddhist"
+title = "Buddhist observance days"
+default_rating = "ORDINARY"
+
+[ratings.UPOSATHA]
+score = 1
+usable = false              # observance days have no "usable window"
+tone = "info"
+description = "Observance day"
+
+[ratings.ORDINARY]
+score = 0
+usable = false
+tone = "plain"              # plain = no label and no colour in the calendar cell
+description = "Regular day"
+
+[[rules]]
+rating = "UPOSATHA"
+when = { tithi = [8, 15, 23, 30] }
+
+# ---- tags: shown as chips in the day panel; several can apply to one day -----------------
+[[tags]]
+name = "Full moon uposatha"
+when = { tithi = 15 }
+
+[[tags]]
+name = "New moon uposatha"
+when = { tithi = 30 }
+
+[[tags]]
+name = "First quarter uposatha"
+when = { tithi = 8 }
+
+[[tags]]
+name = "Last quarter uposatha"
+when = { tithi = 23 }
+
+# ---- ideas to try (uncomment / adapt; check them against your own tradition) --------------
+
+# Eve of an observance day (uses tomorrow's tithi):
+# [[tags]]
+# name = "Eve of uposatha"
+# when = { next_tithi = [8, 15, 23, 30] }
+
+# If the observance tithi was skipped (kshaya), many calendars keep the day anyway:
+# [[tags]]
+# name = "Uposatha tithi skipped today"
+# when = { skipped = [8, 15, 23, 30] }
+
+# Tibetan-style lunar-day practices (numbers are lunar days 1-30; verify in your calendar):
+# [[tags]]
+# name = "Medicine Buddha day"
+# when = { tithi_in_paksha = 8 }
+#
+# [[tags]]
+# name = "Guru Rinpoche day"
+# when = { tithi_in_paksha = 10 }
+#
+# [[tags]]
+# name = "Dakini day"
+# when = { tithi = 25 }
+
+# A weekday-dependent mark, combining conditions:
+# [[tags]]
+# name = "Full moon on Sunday"
+# when = { tithi = 15, weekday = "sun" }

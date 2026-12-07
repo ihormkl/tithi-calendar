@@ -6,10 +6,11 @@ from shaucha.astro import TithiEngine
 from shaucha.builder import COLUMN_ORDER, build_calendar, build_tithi_timeline, compute_day_facts, rate_days, skipped_between
 from shaucha.config import Location
 from shaucha.perf import REGISTRY
-from shaucha.rules import BUDDHIST_UPOSATHA, HINDU_SHAUCHA
+from shaucha.rules import get_ruleset
 
 from .fakes import FixedSun, MeeusEphemeris
 
+HINDU_SHAUCHA, BUDDHIST_UPOSATHA = get_ruleset("hindu"), get_ruleset("buddhist")
 LOC = Location()
 ENGINE = TithiEngine(MeeusEphemeris())
 
@@ -83,7 +84,7 @@ def test_tithi_contains_sunrise():
 
 def test_buddhist_ruleset_columns():
     df = make(BUDDHIST_UPOSATHA, days=30)
-    assert "uposatha" in df.columns and "tithi_favorable" not in df.columns
+    assert "tags" in df.columns and "tithi_favorable" not in df.columns
     assert set(df["overall_rating"]) <= {"UPOSATHA", "ORDINARY"}
     assert (df["ruleset"] == "buddhist").all()
 

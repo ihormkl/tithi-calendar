@@ -5,10 +5,12 @@ from shaucha.astro import TithiEngine
 from shaucha.builder import build_calendar
 from shaucha.config import Location
 from shaucha.export import PLACEHOLDER, build_payload, render_html
-from shaucha.rules import BUDDHIST_UPOSATHA, HINDU_SHAUCHA
+from shaucha.rules import get_ruleset
 from datetime import date
 
 from .fakes import FixedSun, MeeusEphemeris
+
+HINDU_SHAUCHA, BUDDHIST_UPOSATHA = get_ruleset("hindu"), get_ruleset("buddhist")
 
 
 def frame(ruleset=HINDU_SHAUCHA, days=40):

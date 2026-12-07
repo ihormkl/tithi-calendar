@@ -105,17 +105,38 @@ class Rating:
 
 
 @dataclass(frozen=True, slots=True)
+class Tag:
+    """A mark that is added to every day it matches (unlike ratings, several can apply)."""
+    name: str
+    when: Predicate
+    description: str = ""
+
+
+@dataclass(frozen=True, slots=True)
 class RuleResult:
     rating: Rating
     details: dict[str, Any] = field(default_factory=dict)   # extra CSV columns
+    tags: tuple[str, ...] = ()
+
+
+# Column names produced by the builder; a preset may not redefine them.
+RESERVED_COLUMNS = frozenset({
+    "date", "tithi_number", "tithi_phase", "tithi_start", "tithi_end", "udaya_sunrise", "following_sunset",
+    "weekday", "overall_rating", "auspicious_time", "tags", "tithi_name", "tithi_repeated", "skipped_tithis",
+    "rating_score", "ruleset",
+})
 
 
 class RuleSet(Protocol):
     name: str
     title: str
+    label: str
 
     @property
     def ratings(self) -> tuple[Rating, ...]: ...
+
+    @property
+    def tags(self) -> tuple[Tag, ...]: ...
 
     def evaluate(self, ctx: DayContext) -> RuleResult: ...
 
@@ -128,18 +149,29 @@ class Rule:
 
 class PredicateRuleSet:
     def __init__(self, name: str, title: str, rules: list[Rule], default: Rating,
-                 details: Callable[[DayContext], dict[str, Any]] = lambda ctx: {}) -> None:
+                 details: Callable[[DayContext], dict[str, Any]] = lambda ctx: {},
+                 tags: list[Tag] | tuple[Tag, ...] = (), label: str | None = None,
+                 extra_ratings: tuple[Rating, ...] = ()) -> None:
         self.name, self.title = name, title
+        self.label = label or name.replace("_", " ").title()
         self._rules, self._default, self._details = tuple(rules), default, details
+        self._tags, self._extra = tuple(tags), tuple(extra_ratings)
+
+    @property
+    def tags(self) -> tuple[Tag, ...]:
+        return self._tags
 
     @property
     def ratings(self) -> tuple[Rating, ...]:
         seen: dict[str, Rating] = {r.rating.label: r.rating for r in self._rules}
         seen.setdefault(self._default.label, self._default)
+        for r in self._extra:                      # declared in the preset but not referenced by any rule
+            seen.setdefault(r.label, r)
         return tuple(sorted(seen.values(), key=lambda r: r.score, reverse=True))
 
     def evaluate(self, ctx: DayContext) -> RuleResult:
+        tags = tuple(t.name for t in self._tags if t.when(ctx))
         for rule in self._rules:
             if rule.when(ctx):
-                return RuleResult(rule.rating, self._details(ctx))
-        return RuleResult(self._default, self._details(ctx))
+                return RuleResult(rule.rating, self._details(ctx), tags)
+        return RuleResult(self._default, self._details(ctx), tags)

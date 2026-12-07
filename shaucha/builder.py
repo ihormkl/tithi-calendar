@@ -41,7 +41,7 @@ TS_FORMAT = "%Y-%m-%d %H:%M:%S"
 COLUMN_ORDER = [
     "date", "tithi_number", "tithi_phase", "tithi_start", "tithi_end", "udaya_sunrise",
     "following_sunset", "tithi_favorable", "weekday", "weekday_status", "overall_rating",
-    "auspicious_time", "tithi_name", "tithi_repeated", "skipped_tithis", "rating_score", "ruleset",
+    "auspicious_time", "tags", "tithi_name", "tithi_repeated", "skipped_tithis", "rating_score", "ruleset",
 ]
 
 
@@ -150,6 +150,7 @@ def _row(f: DayFacts, location: Location, ruleset: RuleSet) -> dict:
         "weekday": WEEKDAY_NAMES[f.date.weekday()],
         "overall_rating": rating.label,
         "auspicious_time": window,
+        "tags": "; ".join(result.tags) or None,
         "tithi_name": tithi_name(f.span.number),
         "tithi_repeated": f.repeated,
         "skipped_tithis": ", ".join(tithi_name(n) for n in f.skipped) or None,
