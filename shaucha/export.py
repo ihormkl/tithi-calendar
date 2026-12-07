@@ -66,8 +66,3 @@ def render_page(presets: Sequence[tuple[RuleSet, pd.DataFrame]], timeline: pd.Da
     out.write_text(html.replace(PLACEHOLDER, data, 1), encoding="utf-8")
     return out
 
-
-def render_html(df: pd.DataFrame, ruleset: RuleSet, location: Location, out_path: Path | str,
-                template: Path = TEMPLATE) -> Path:
-    """Single-preset, no-timeline shortcut (kept for callers of the old API)."""
-    return render_page([(ruleset, df)], None, location, out_path, template)

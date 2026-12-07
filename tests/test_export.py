@@ -4,7 +4,7 @@ import re
 from shaucha.astro import TithiEngine
 from shaucha.builder import build_calendar, build_tithi_timeline
 from shaucha.config import Location
-from shaucha.export import PLACEHOLDER, build_payload, render_html, render_page
+from shaucha.export import PLACEHOLDER, build_payload, render_page
 from shaucha.rules import get_ruleset
 from datetime import date
 
@@ -47,6 +47,6 @@ def test_render_embeds_data_and_is_self_contained(tmp_path):
     assert "http://" not in html and "https://" not in html      # no external requests
 
 
-def test_single_preset_shortcut_still_works(tmp_path):
-    out = render_html(frame(BUDDHIST_UPOSATHA, 10), BUDDHIST_UPOSATHA, Location(), tmp_path / "b.html")
+def test_page_without_timeline(tmp_path):
+    out = render_page([(BUDDHIST_UPOSATHA, frame(BUDDHIST_UPOSATHA, 10))], None, Location(), tmp_path / "b.html")
     assert "UPOSATHA" in out.read_text(encoding="utf-8")
