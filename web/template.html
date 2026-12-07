@@ -8,6 +8,7 @@
 :root {
   --paper: #eceff4; --card: #f8f9fb; --ink: #1a2133; --muted: #5a6479; --line: #cdd3df;
   --moon-lit: #f6efcf; --moon-dark: #2a3350;
+  --sh-bg: #efe6bd; --sh-ink: #2a2410; --kr-bg: #2a3350; --kr-ink: #eef0f6;
   --best: #17695e; --good: #3f8a69; --fair: #a98a26; --poor: #7a8499; --bad: #9b3347; --info: #3d5a99; --plain: #8a93a6;
   --focus: #3d5a99;
   color-scheme: light;
@@ -16,6 +17,7 @@
   :root:not([data-theme="light"]) {
     --paper: #11151f; --card: #181e2b; --ink: #e5e8f1; --muted: #98a2b8; --line: #2c3548;
     --moon-lit: #f1e8bf; --moon-dark: #0b0e16;
+    --sh-bg: #d9cc8f; --sh-ink: #1b1a10; --kr-bg: #2f3b5c; --kr-ink: #e3e7f3;
     --best: #4cc2ae; --good: #6cc597; --fair: #d6b655; --poor: #8d97ad; --bad: #e07a8f; --info: #8fa8e6; --plain: #6f7a92;
     --focus: #8fa8e6; color-scheme: dark;
   }
@@ -24,12 +26,16 @@
 body { margin: 0; background: var(--paper); color: var(--ink);
   font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 h1, h2, h3 { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; font-weight: 600; margin: 0; }
+h4 { margin: 18px 0 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
 button { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .wrap { max-width: 1080px; margin: 0 auto; padding: 24px 16px 48px; }
 .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 12px; margin-bottom: 20px; }
 .top h1 { font-size: 28px; line-height: 1.15; }
 .top p { margin: 4px 0 0; color: var(--muted); }
+.layers { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.layers button { padding: 3px 14px; border: 1px solid var(--line); background: var(--card); border-radius: 99px; cursor: pointer; font-size: 14px; }
+.layers button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 .nav { display: flex; align-items: center; gap: 8px; }
 .nav h2 { font-size: 20px; min-width: 9.5em; text-align: center; }
 .nav button { width: 36px; height: 36px; border: 1px solid var(--line); background: var(--card); border-radius: 50%; cursor: pointer; font-size: 18px; }
@@ -47,11 +53,29 @@ button { font: inherit; color: inherit; }
 .num { font-weight: 600; font-variant-numeric: tabular-nums; }
 .cell .moon { align-self: flex-end; }
 .mark { display: none; }
-.lbl { font-size: 12px; color: var(--tone, var(--muted)); font-weight: 600; line-height: 1.1; }
+.lbl { font-size: 12px; color: var(--tone, var(--muted)); font-weight: 600; line-height: 1.1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .moon-dark { fill: var(--moon-dark); stroke: var(--line); stroke-width: .8; } .moon-lit { fill: var(--moon-lit); }
 .t-best { --tone: var(--best); } .t-good { --tone: var(--good); } .t-fair { --tone: var(--fair); }
 .t-poor { --tone: var(--poor); } .t-bad { --tone: var(--bad); } .t-info { --tone: var(--info); } .t-plain { --tone: var(--plain); }
-.legend { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 0; margin: 16px 0 8px; font-size: 13px; }
+
+/* tithi strip under each week: x = time of day, one calendar column = 24 h */
+.strip { grid-column: 1 / -1; position: relative; height: 27px; margin-bottom: 6px; cursor: pointer; }
+.seg { position: absolute; top: 0; bottom: 8px; display: flex; align-items: center; gap: 5px; padding: 0 7px;
+  overflow: hidden; white-space: nowrap; font-size: 11px; border-radius: 4px; box-shadow: 0 0 0 1px var(--paper); }
+.seg b { font-variant-numeric: tabular-nums; }
+.seg.sh { background: var(--sh-bg); color: var(--sh-ink); }
+.seg.kr { background: var(--kr-bg); color: var(--kr-ink); }
+.seg.ks { background: repeating-linear-gradient(135deg, var(--card) 0 4px, var(--line) 4px 8px); color: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--poor); }
+.seg.cl { border-top-left-radius: 0; border-bottom-left-radius: 0; padding-left: 13px; }
+.seg.cr { border-top-right-radius: 0; border-bottom-right-radius: 0; padding-right: 13px; }
+.seg.cl::before, .seg.cr::after { position: absolute; opacity: .7; }
+.seg.cl::before { content: "\2039"; left: 4px; } .seg.cr::after { content: "\203a"; right: 4px; }
+.tick { position: absolute; bottom: 0; width: 2px; height: 5px; margin-left: -1px; background: var(--fair); border-radius: 1px; }
+.hint { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
+.hint i { display: inline-block; width: 2px; height: 9px; background: var(--fair); margin: 0 3px; vertical-align: middle; }
+
+.legend { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 0; margin: 14px 0 8px; font-size: 13px; }
 .legend li { display: flex; align-items: center; gap: 6px; }
 .legend i { width: 4px; height: 14px; border-radius: 2px; background: var(--tone); }
 .filter { display: inline-flex; gap: 8px; align-items: center; font-size: 14px; color: var(--muted); }
@@ -59,9 +83,16 @@ button { font: inherit; color: inherit; }
 .sheet h3 { font-size: 20px; }
 .sheet .sub { color: var(--muted); margin: 2px 0 12px; }
 .badge { display: inline-block; padding: 2px 10px; border-radius: 99px; font-weight: 600; font-size: 13px; color: var(--paper); background: var(--tone, var(--plain)); }
+.chips { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 0; margin: 10px 0 0; }
+.chips li { padding: 1px 10px; border: 1px solid var(--info); color: var(--info); border-radius: 99px; font-size: 13px; }
 .head { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 16px 0 0; }
 dt { color: var(--muted); } dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.tlist { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+.tlist li { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.tlist li.cur { font-weight: 600; }
+.tlist small { color: var(--muted); font-weight: 400; margin-left: 4px; }
+.tlist li span:last-child { white-space: nowrap; }
 .note { margin: 12px 0 0; padding: 8px 10px; border-radius: 6px; background: var(--paper); font-size: 13px; color: var(--muted); }
 .tl { margin-top: 16px; }
 .tl .bar { position: relative; height: 34px; background: var(--paper); border-radius: 4px; overflow: hidden; }
@@ -77,6 +108,7 @@ dt { color: var(--muted); } dd { margin: 0; text-align: right; font-variant-nume
   .layout { grid-template-columns: 1fr; } .sheet { position: static; }
   .cell, .blank { min-height: 62px; } .full { display: none; } .mark { display: inline; font-size: 13px; }
   .cell .moon { width: 18px; height: 18px; }
+  .nm { display: none; } .seg { font-size: 10.5px; padding: 0 4px; } .seg.cl { padding-left: 11px; } .seg.cr { padding-right: 11px; }
 }
 @media (prefers-reduced-motion: no-preference) { .sheet { transition: opacity .12s; } }
 </style>
@@ -84,7 +116,7 @@ dt { color: var(--muted); } dd { margin: 0; text-align: right; font-variant-nume
 <body>
 <div class="wrap">
   <header class="top">
-    <div><h1 id="title"></h1><p id="sub"></p></div>
+    <div><h1 id="title"></h1><p id="sub"></p><div id="layers" class="layers" role="group" aria-label="Preset"></div></div>
     <div class="nav">
       <button id="prev" aria-label="Previous month">&#8249;</button>
       <h2 id="month" aria-live="polite"></h2>
@@ -95,8 +127,9 @@ dt { color: var(--muted); } dd { margin: 0; text-align: right; font-variant-nume
     <section aria-label="Calendar">
       <div class="dow" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
       <div id="grid" class="grid"></div>
+      <p class="hint" id="hint"></p>
       <ul id="legend" class="legend"></ul>
-      <label class="filter"><input type="checkbox" id="only"> Highlight only days with a usable window</label>
+      <label class="filter"><input type="checkbox" id="only"> Highlight only marked days</label>
     </section>
     <aside id="sheet" class="sheet" aria-live="polite"></aside>
   </div>
@@ -106,19 +139,30 @@ const DATA = /*__DATA__*/null;
 const $ = (id) => document.getElementById(id);
 const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 const WEEKDAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
-const days = DATA.days, meta = DATA.meta;
-const byDate = new Map(days.map((r) => [r.date, r]));
-const ratingInfo = new Map(meta.ratings.map((r) => [r.label, r]));
-const months = [...new Set(days.map((r) => r.date.slice(0, 7)))];
+const presets = DATA.presets, meta = DATA.meta;
+const months = [...new Set(presets[0].days.map((r) => r.date.slice(0, 7)))];
 const MARK = { best: "\u2713\u2713", good: "\u2713", fair: "~", plain: "", info: "\u25cf", poor: "\u2013", bad: "\u2715" };
 const nice = (s) => s.charAt(0) + s.slice(1).toLowerCase();
-const tone = (r) => (ratingInfo.get(r.overall_rating) || {}).tone || "plain";
+const GAP = 4;                                    // keep in sync with .grid { gap }
+
+// wall-clock helpers: every time in the data is local wall-clock, so we never touch time zones here
+const wall = (stamp) => { const m = stamp.match(/(\d+)-(\d+)-(\d+)[ T](\d+):(\d+)(?::(\d+))?/);
+  return Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)) / 86400000; };   // days since epoch (float)
+const dayNum = (ds) => { const [y, m, d] = ds.split("-").map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
+const isoOf = (n) => new Date(n * 86400000).toISOString().slice(0, 10);
+const TITHIS = (DATA.tithis || []).map((t) => ({ ...t, s: wall(t.tithi_start), e: wall(t.tithi_end) }));
+
+let P, byDate, ratingInfo, tagInfo;
+const tagsOf = (r) => (r.tags ? r.tags.split("; ") : []);
+const ratingTone = (r) => (ratingInfo.get(r.overall_rating) || {}).tone || "plain";
+const cellTone = (r) => { const t = ratingTone(r); return t === "plain" && tagsOf(r).length ? "info" : t; };
 const usable = (r) => !!r.auspicious_time;
+const marked = (r) => usable(r) || tagsOf(r).length > 0;
 
 const now = new Date();
 const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 let mi = Math.max(0, months.indexOf(todayStr.slice(0, 7)));
-let selected = byDate.has(todayStr) ? todayStr : days[0] && days[0].date;
+let selected = presets[0].days.some((r) => r.date === todayStr) ? todayStr : presets[0].days[0] && presets[0].days[0].date;
 
 function moonSvg(n, size) {
   // Lit fraction from the middle of tithi n: elongation 12(n-1)+6 degrees. Waxing (Shukla) is lit on the right.
@@ -130,12 +174,36 @@ function moonSvg(n, size) {
   return `<svg class="moon" viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true"><circle class="moon-dark" cx="12" cy="12" r="${r}"/><path class="moon-lit" d="${path}"${flip}/></svg>`;
 }
 
-function minutes(stamp, dateStr) {           // minutes since local midnight of dateStr, DST-agnostic
-  const p = (s) => { const m = s.match(/(\d+)-(\d+)-(\d+)[ T](\d+):(\d+)(?::(\d+))?/); return Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)); };
-  return (p(stamp) - p(dateStr + " 00:00:00")) / 60000;
-}
+function minutes(stamp, dateStr) { return (wall(stamp) - dayNum(dateStr)) * 1440; }   // minutes since local midnight
 const hm = (stamp) => stamp.slice(11, 16);
 const pct = (m) => Math.min(100, Math.max(0, (m / 1440) * 100));
+
+// ---- weekly tithi strip -------------------------------------------------------------------
+// t = position inside the week in days (0..7). Column k starts at (100% + gap) / 7 * k and is (100% - 6 gap) / 7 wide.
+const X = (t) => { const d = Math.min(6, Math.floor(t)), f = t - d;
+  return `(100% + ${GAP}px) / 7 * ${d} + (100% - ${6 * GAP}px) / 7 * ${f}`; };
+
+function stripHtml(d0, week) {
+  if (!TITHIS.length) return "";
+  const present = week.map((c, i) => (c ? i : -1)).filter((i) => i >= 0);
+  const lo = present[0], hi = present[present.length - 1];
+  let segs = "", ticks = "";
+  for (const t of TITHIS) {
+    const a0 = t.s - d0, b0 = t.e - d0;
+    if (b0 <= lo || a0 >= hi + 1) continue;
+    const a = Math.max(a0, lo), b = Math.min(b0, hi + 1);
+    if (b - a < 0.02) continue;
+    const cls = `${t.tithi_phase === "Shukla" ? "sh" : "kr"}${t.kshaya ? " ks" : ""}${a0 < lo ? " cl" : ""}${b0 > hi + 1 ? " cr" : ""}`;
+    const tip = `${t.tithi_name}\n${t.tithi_start.slice(5, 16)} \u2192 ${t.tithi_end.slice(5, 16)}${t.kshaya ? "\nno sunrise inside: skipped (kshaya)" : ""}`;
+    segs += `<div class="seg ${cls}" style="left:calc(${X(a)});right:calc(100% - (${X(b)}))" title="${tip}"><b>${t.tithi_number}</b><span class="nm">${t.tithi_name.split(" ").pop()}</span></div>`;
+  }
+  for (const c of week) {
+    if (!c) continue;
+    const x = wall(c.r.udaya_sunrise) - d0;
+    ticks += `<i class="tick" style="left:calc(${X(x)})"></i>`;
+  }
+  return `<div class="strip" aria-hidden="true" data-d0="${isoOf(d0)}">${segs}${ticks}</div>`;
+}
 
 function renderGrid() {
   const [y, m] = months[mi].split("-").map(Number);
@@ -150,15 +218,19 @@ function renderGrid() {
   }
   while (cells.length % 7) cells.push(null);
   const cellHtml = ({ key, d, r }) => {
-    const dim = $("only").checked && !usable(r) ? " dim" : "";
-    return `<button class="cell t-${tone(r)}${dim}${key === todayStr ? " today" : ""}" data-date="${key}" aria-pressed="${key === selected}" ` +
-      `aria-label="${d} ${MONTHS[m - 1]}, ${nice(r.overall_rating)}, ${r.tithi_name}">` +
-      `<span class="num">${d}</span>${moonSvg(r.tithi_number, 26)}<span class="lbl"><span class="full">${nice(r.overall_rating)}</span><span class="mark" aria-hidden="true">${MARK[tone(r)]}</span></span></button>`;
+    const dim = $("only").checked && !marked(r) ? " dim" : "";
+    const tags = tagsOf(r), tone = cellTone(r);
+    const text = ratingTone(r) !== "plain" ? nice(r.overall_rating) : (tags[0] || "");
+    return `<button class="cell t-${tone}${dim}${key === todayStr ? " today" : ""}" data-date="${key}" aria-pressed="${key === selected}" ` +
+      `aria-label="${d} ${MONTHS[m - 1]}, ${nice(r.overall_rating)}, ${r.tithi_name}${tags.length ? ", " + tags.join(", ") : ""}">` +
+      `<span class="num">${d}</span>${moonSvg(r.tithi_number, 26)}<span class="lbl"><span class="full">${text}</span><span class="mark" aria-hidden="true">${MARK[tone]}</span></span></button>`;
   };
+  const base = Date.UTC(y, m - 1, 1) / 86400000 - lead;            // Monday of the first row
   let html = "";
   for (let w = 0; w < cells.length; w += 7) {          // skip weeks with no data (e.g. before the first calculated day)
     const week = cells.slice(w, w + 7);
-    if (week.some(Boolean)) html += week.map((c) => (c ? cellHtml(c) : '<div class="blank"></div>')).join("");
+    if (!week.some(Boolean)) continue;
+    html += week.map((c) => (c ? cellHtml(c) : '<div class="blank"></div>')).join("") + stripHtml(base + w, week);
   }
   $("grid").innerHTML = html;
 }
@@ -169,12 +241,12 @@ function renderSheet() {
   const [y, m, d] = r.date.split("-").map(Number);
   const wd = WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
   const info = ratingInfo.get(r.overall_rating) || {};
+  const tags = tagsOf(r);
   const rows = [["Sunrise", hm(r.udaya_sunrise)], ["Sunset", r.following_sunset ? hm(r.following_sunset) : "none"],
-    ["Tithi begins", r.tithi_start.slice(5, 16)], ["Tithi ends", r.tithi_end.slice(5, 16)],
-    ["Usable window", usable(r) ? r.auspicious_time.replace(/:00(?= |$)/g, "") : "none"]];
+    ["Tithi begins", r.tithi_start.slice(5, 16)], ["Tithi ends", r.tithi_end.slice(5, 16)]];
+  if (usable(r)) rows.push(["Usable window", r.auspicious_time.replace(/:00(?= |$)/g, "")]);
   if (r.weekday_status != null) rows.push(["Weekday", nice(r.weekday_status)]);
   if (r.tithi_favorable != null) rows.push(["Tithi favorable", r.tithi_favorable ? "Yes" : "No"]);
-  if (r.uposatha) rows.push(["Observance", r.uposatha]);
   const notes = [];
   if (r.tithi_repeated) notes.push("This tithi also held at the previous sunrise, so it lasts two days.");
   if (r.skipped_tithis) notes.push(`${r.skipped_tithis} began and ended between sunrises, so no day carries it.`);
@@ -182,32 +254,73 @@ function renderSheet() {
   const bar = (a, b, cls) => `<b class="${cls}" style="left:${pct(a)}%;width:${Math.max(0, pct(b) - pct(a))}%"></b>`;
   let use = "";
   if (usable(r)) { const [a, b] = r.auspicious_time.split(" - "); use = bar(minutes(r.date + " " + a, r.date), minutes(r.date + " " + b, r.date), "use"); }
+
+  const d0 = dayNum(r.date), fmt = (s) => (s.slice(0, 10) === r.date ? s.slice(11, 16) : s.slice(5, 16));
+  const todays = TITHIS.filter((t) => t.e > d0 && t.s < d0 + 1);
+  const tlist = todays.length ? `<h4>Tithis this day</h4><ul class="tlist">${todays.map((t) =>
+    `<li class="${t.tithi_number === r.tithi_number ? "cur" : ""}"><span>${t.tithi_name}${t.kshaya ? "<small>skipped</small>" : ""}` +
+    `${t.udaya_dates && t.udaya_dates.includes(r.date) ? "<small>at sunrise</small>" : ""}</span>` +
+    `<span>${fmt(t.tithi_start)} \u2192 ${fmt(t.tithi_end)}</span></li>`).join("")}</ul>` : "";
+
   box.innerHTML = `
     <div class="head"><div><h3>${wd} ${d} ${MONTHS[m - 1]}</h3><p class="sub">${r.tithi_name}, tithi ${r.tithi_number}</p></div>${moonSvg(r.tithi_number, 44)}</div>
-    <span class="badge t-${tone(r)}">${nice(r.overall_rating)}</span>
-    ${info.description ? `<p class="sub" style="margin-top:8px">${info.description}</p>` : ""}
+    ${ratingTone(r) !== "plain" ? `<span class="badge t-${ratingTone(r)}">${nice(r.overall_rating)}</span>` : ""}
+    ${info.description && ratingTone(r) !== "plain" ? `<p class="sub" style="margin-top:8px">${info.description}</p>` : ""}
+    ${tags.length ? `<ul class="chips">${tags.map((t) => `<li title="${(tagInfo.get(t) || {}).description || ""}">${t}</li>`).join("")}</ul>` : ""}
     <div class="tl" role="img" aria-label="Timeline of the day: daylight ${hm(r.udaya_sunrise)} to ${r.following_sunset ? hm(r.following_sunset) : "end of day"}">
       <div class="bar">${bar(sunMin, setMin, "day")}${bar(minutes(r.tithi_start, r.date), minutes(r.tithi_end, r.date), "tithi")}${use}</div>
       <div class="ticks"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
       <div class="key"><span style="--k:var(--fair)">Daylight</span><span style="--k:var(--info)">Tithi</span>${usable(r) ? '<span style="--k:var(--best)">Usable</span>' : ""}</div>
     </div>
     <dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>
+    ${tlist}
     ${notes.map((n) => `<p class="note">${n}</p>`).join("")}
     <p class="sub" style="margin-top:14px;font-size:12px">All times local (${meta.timezone}).</p>`;
 }
 
-$("title").textContent = meta.title;
+function renderLegend() {
+  const items = P.ratings.filter((r) => r.tone !== "plain")
+    .map((r) => `<li class="t-${r.tone}" title="${r.description}"><i></i>${MARK[r.tone] ? MARK[r.tone] + " " : ""}${nice(r.label)}</li>`);
+  const tags = P.tags.map((t) => `<li class="t-info" title="${t.description}"><i></i>\u25cf ${t.name}</li>`);
+  $("legend").innerHTML = items.concat(tags).join("");
+}
+
+function renderLayers() {
+  const box = $("layers");
+  box.hidden = presets.length < 2;
+  box.innerHTML = presets.map((p, i) => `<button type="button" data-i="${i}" aria-pressed="${p === P}">${p.label}</button>`).join("");
+}
+
+function setPreset(i) {
+  P = presets[i];
+  byDate = new Map(P.days.map((r) => [r.date, r]));
+  ratingInfo = new Map(P.ratings.map((r) => [r.label, r]));
+  tagInfo = new Map(P.tags.map((t) => [t.name, t]));
+  $("title").textContent = P.title;
+  renderLayers(); renderLegend(); renderGrid(); renderSheet();
+}
+
 $("sub").textContent = `Based on the tithi and weekday at sunrise. Calculated ${meta.generated_at}.`;
-$("legend").innerHTML = meta.ratings.map((r) => `<li class="t-${r.tone}" title="${r.description}"><i></i>${MARK[r.tone] ? MARK[r.tone] + " " : ""}${nice(r.label)}</li>`).join("");
+$("hint").innerHTML = TITHIS.length
+  ? 'Bar under each week: tithis in time order, one column = one day (00:00\u201324:00). <i></i> sunrise. Hatched = skipped tithi (kshaya).' : "";
 $("prev").onclick = () => { mi--; renderGrid(); };
 $("next").onclick = () => { mi++; renderGrid(); };
 $("only").onchange = renderGrid;
+$("layers").addEventListener("click", (ev) => { const b = ev.target.closest("button"); if (b) setPreset(+b.dataset.i); });
 $("grid").addEventListener("click", (ev) => {
+  const strip = ev.target.closest(".strip");
+  if (strip) {                                     // select the day under the pointer
+    const rect = strip.getBoundingClientRect();
+    const k = Math.min(6, Math.max(0, Math.floor(((ev.clientX - rect.left) / rect.width) * 7)));
+    const key = isoOf(dayNum(strip.dataset.d0) + k);
+    if (byDate.has(key)) { selected = key; renderGrid(); renderSheet(); }
+    return;
+  }
   const b = ev.target.closest(".cell"); if (!b) return;
   selected = b.dataset.date; renderGrid(); renderSheet();
   const again = document.querySelector(`.cell[data-date="${selected}"]`); if (again) again.focus();
 });
-renderGrid(); renderSheet();
+setPreset(0);
 </script>
 </body>
 </html>
