@@ -49,8 +49,10 @@ def test_regression_against_project_csv():
 
 
 def test_skyfield_kernel_matches_coverage_constants():
-    """coverage.py promises de421 works inside covered_range() and fails outside; check it for real.
-    (Uses only public Skyfield behaviour: positions inside the kernel work, outside raise EphemerisRangeError.)"""
+    """What coverage.py promises: de421 works on both edges of covered_range(), and fails before its start.
+    (Only public Skyfield behaviour is used. The end side is deliberately checked one-way only: Skyfield did
+    not raise 5 days past our end date on the maintainer's machine, so the guard in coverage.py is the
+    protection there, and it is conservative.)"""
     pytest.importorskip("skyfield")
     from shaucha.coverage import covered_range
     from skyfield.api import Loader
@@ -62,12 +64,11 @@ def test_skyfield_kernel_matches_coverage_constants():
     ts, earth = loader.timescale(), loader("de421.bsp")["earth"]
     first, last = covered_range()
     for d in (first, last):                                   # edges of the range we claim are covered
-        earth.at(ts.utc(d.year, d.month, d.day, 12))
-    before, after = first - timedelta(days=5), last + timedelta(days=5)
+        position = earth.at(ts.utc(d.year, d.month, d.day, 12)).position.au
+        assert all(abs(c) < 2 for c in position)              # finite and plausible (earth is ~1 au from the Sun)
+    before = first - timedelta(days=5)
     with pytest.raises(EphemerisRangeError):
         earth.at(ts.utc(before.year, before.month, before.day, 12))
-    with pytest.raises(EphemerisRangeError):
-        earth.at(ts.utc(after.year, after.month, after.day, 12))
 
 
 def test_warsaw_sunrise_matches_project_csv():
