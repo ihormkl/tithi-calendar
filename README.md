@@ -34,7 +34,7 @@ Outputs: `output/calendar_<preset>.csv` (one row per day), `output/tithi_timelin
 | `shaucha/perf.py` | Timing instrumentation |
 | `shaucha/coverage.py` | Ephemeris date-range guard |
 | `shaucha/export.py`, `web/template.html` | Static frontend |
-| `tests/` | `pytest`; real-ephemeris tests skip themselves if the libraries/kernel are missing |
+| `tests/` | `pytest`; real-ephemeris tests skip themselves if the libraries/kernel are missing; `test_frontend.py` needs Playwright and skips otherwise |
 
 ## Output columns
 
@@ -105,6 +105,18 @@ One self-contained file. Switch presets at the top. Under every week a bar shows
 (one column = one day, 00:00-24:00): the exact start and end of each tithi, a small tick for every sunrise,
 hatching for a skipped (kshaya) tithi, arrows where a tithi continues into the next week. Click a bar to select
 the day under the pointer; the side panel lists every tithi of that day with its times.
+
+### Tithi list (live)
+
+`web/index.html#list` (or the "Tithi list" button) answers "which tithi is it now, when did it start, when does it
+end, when do the next ones begin". A card shows the current tithi with a per-second countdown and progress bar,
+the next two starts, and a "Copy answer" button that puts a ready sentence on the clipboard. Below, a table of
+tithis in time order with the current row highlighted; at the exact moment a tithi ends the highlight moves
+to the next row and the window slides on its own. "Show all" expands the whole calculated range.
+The clock follows the time zone of the calculation (`LOCATION_TZ`), not the browser's.
+
+For screenshots or testing you can pin the clock: `web/index.html?now=2026-12-09 14:07:00#list` (wall time in
+that zone; it keeps ticking from there). The range comes from `--days`; outside it the card says so.
 
 ## Rolling archive
 

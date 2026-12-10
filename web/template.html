@@ -23,6 +23,7 @@
   }
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { margin: 0; background: var(--paper); color: var(--ink);
   font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 h1, h2, h3 { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; font-weight: 600; margin: 0; }
@@ -104,10 +105,56 @@ dt { color: var(--muted); } dd { margin: 0; text-align: right; font-variant-nume
 .tl .key { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); margin-top: 6px; }
 .tl .key span::before { content: ""; display: inline-block; width: 10px; height: 6px; margin-right: 5px; border-radius: 2px; vertical-align: middle; background: var(--k); }
 .empty { color: var(--muted); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* tithi list view */
+.now { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--info); border-radius: 10px; padding: 16px 20px 18px; margin-bottom: 18px; }
+.now-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.clock { color: var(--muted); font-variant-numeric: tabular-nums; }
+.clock b { color: var(--ink); font-size: 20px; margin: 0 4px; }
+.copy { padding: 4px 14px; border: 1px solid var(--line); background: var(--paper); border-radius: 99px; cursor: pointer; font-size: 14px; }
+.now-main { display: flex; gap: 16px; align-items: center; margin-top: 14px; }
+.now-main > div { flex: 1; min-width: 0; }
+.now-name { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; font-size: 28px; font-weight: 600; line-height: 1.15; }
+.now-name small { font: 14px system-ui, sans-serif; color: var(--muted); margin-left: 6px; }
+.now-times { margin-top: 4px; color: var(--muted); }
+.now-times b, .now-next b { color: var(--ink); font-weight: 600; }
+.countdown { margin-top: 8px; }
+.countdown b { font-size: 22px; font-variant-numeric: tabular-nums; }
+.progress { height: 6px; background: var(--paper); border-radius: 3px; margin-top: 8px; overflow: hidden; }
+.progress i { display: block; height: 100%; background: var(--info); }
+.now-next { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.now-next div + div { margin-top: 2px; }
+.muted { color: var(--muted); }
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.ttable { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.ttable th { text-align: left; font-size: 12px; color: var(--muted); padding: 8px 12px; font-weight: 600; }
+.ttable td { padding: 8px 12px; border-top: 1px solid var(--line); white-space: nowrap; }
+.ttable tr.past td { color: var(--muted); }
+.ttable tr.cur { background: color-mix(in srgb, var(--info) 16%, var(--card)); }
+.ttable tr.cur td { font-weight: 600; }
+.ttable tr.cur td:first-child { box-shadow: inset 4px 0 0 var(--info); }
+.ttable tr.ks td { font-style: italic; }
+.tn { display: inline-flex; align-items: center; gap: 8px; }
+.tn small { color: var(--muted); font-weight: 400; }
+.nowbadge { font-size: 11px; padding: 0 8px; border-radius: 99px; background: var(--info); color: var(--paper); font-weight: 600; }
+.tag { font-size: 11px; padding: 0 8px; border-radius: 99px; border: 1px dashed var(--poor); color: var(--muted); font-style: normal; font-weight: 400; }
+.more { margin-top: 12px; padding: 4px 16px; border: 1px solid var(--line); background: var(--card); border-radius: 99px; cursor: pointer; font-size: 14px; }
+.more[hidden] { display: none; }
 @media (max-width: 860px) {
   .layout { grid-template-columns: 1fr; } .sheet { position: static; }
   .cell, .blank { min-height: 62px; } .full { display: none; } .mark { display: inline; font-size: 13px; }
   .cell .moon { width: 18px; height: 18px; }
+  .opt { display: none; } .now-name { font-size: 22px; }
+  .tablewrap { overflow: hidden; }
+  .ttable thead { display: none; } .ttable, .ttable tbody { display: block; }
+  .ttable tr { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; padding: 9px 12px; border-top: 1px solid var(--line); }
+  .ttable tr:first-child { border-top: 0; }
+  .ttable td { border: 0; padding: 0; white-space: normal; }
+  .ttable td:first-child { grid-column: 1 / -1; }
+  .ttable td[data-l]::before { content: attr(data-l); display: block; font-size: 11px; font-weight: 400; color: var(--muted); }
+  .ttable td.when { grid-column: 1 / -1; color: var(--muted); }
+  .ttable tr.cur { box-shadow: inset 4px 0 0 var(--info); } .ttable tr.cur td:first-child { box-shadow: none; }
   .nm { display: none; } .seg { font-size: 10.5px; padding: 0 4px; } .seg.cl { padding-left: 11px; } .seg.cr { padding-right: 11px; }
 }
 @media (prefers-reduced-motion: no-preference) { .sheet { transition: opacity .12s; } }
@@ -116,14 +163,16 @@ dt { color: var(--muted); } dd { margin: 0; text-align: right; font-variant-nume
 <body>
 <div class="wrap">
   <header class="top">
-    <div><h1 id="title"></h1><p id="sub"></p><div id="layers" class="layers" role="group" aria-label="Preset"></div></div>
-    <div class="nav">
+    <div><h1 id="title"></h1><p id="sub"></p>
+      <div id="views" class="layers" role="group" aria-label="View"><button type="button" data-v="calendar">Calendar</button><button type="button" data-v="list">Tithi list</button></div>
+      <div id="layers" class="layers" role="group" aria-label="Preset"></div></div>
+    <div class="nav" id="nav">
       <button id="prev" aria-label="Previous month">&#8249;</button>
       <h2 id="month" aria-live="polite"></h2>
       <button id="next" aria-label="Next month">&#8250;</button>
     </div>
   </header>
-  <div class="layout">
+  <div class="layout" id="view-cal">
     <section aria-label="Calendar">
       <div class="dow" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
       <div id="grid" class="grid"></div>
@@ -133,6 +182,7 @@ dt { color: var(--muted); } dd { margin: 0; text-align: right; font-variant-nume
     </section>
     <aside id="sheet" class="sheet" aria-live="polite"></aside>
   </div>
+  <section id="view-list" hidden aria-label="Tithi list"></section>
 </div>
 <script>
 const DATA = /*__DATA__*/null;
@@ -320,7 +370,160 @@ $("grid").addEventListener("click", (ev) => {
   selected = b.dataset.date; renderGrid(); renderSheet();
   const again = document.querySelector(`.cell[data-date="${selected}"]`); if (again) again.focus();
 });
+// ---- tithi list view ---------------------------------------------------------------------
+const WD_SHORT = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const MON_SHORT = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const dayLabel = (stamp) => { const [y, m, d] = stamp.slice(0, 10).split("-").map(Number);
+  return `${WD_SHORT[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]} ${d} ${MON_SHORT[m - 1]}`; };
+const fmtDT = (stamp) => `${dayLabel(stamp)} ${stamp.slice(11, 16)}`;
+const toStamp = (w) => new Date(w * 86400000).toISOString().slice(0, 19).replace("T", " ");
+const hhmm = (hours) => { const t = Math.round(hours * 60); return `${Math.floor(t / 60)}h ${String(t % 60).padStart(2, "0")}m`; };
+const fmtDur = (days, secs) => {
+  let s = Math.max(0, Math.round(days * 86400));
+  const d = Math.floor(s / 86400); s -= d * 86400;
+  const h = Math.floor(s / 3600); s -= h * 3600;
+  const m = Math.floor(s / 60); s -= m * 60;
+  return [d ? d + "d" : "", d || h ? h + "h" : "", d || h || m || !secs ? m + "m" : "", secs ? s + "s" : ""].filter(Boolean).join(" ") || "0m";
+};
+
+// "now" in the calculation's time zone, as wall-clock days (comparable with TITHIS[].s / .e).
+// ?now=2026-12-09 14:07:00 pins the clock to that wall time for screenshots/tests; it keeps ticking from there.
+const clockFmt = new Intl.DateTimeFormat("en-GB", { timeZone: meta.timezone, hourCycle: "h23",
+  year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+function realWall() {
+  const t = new Date(), p = {};
+  for (const x of clockFmt.formatToParts(t)) p[x.type] = x.value;
+  return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) / 86400000 + t.getMilliseconds() / 86400000000;
+}
+let clockOffset = 0;
+try { const q = new URLSearchParams(location.search).get("now"); if (q) clockOffset = wall(q) - realWall(); } catch (e) { clockOffset = 0; }
+const nowWall = () => realWall() + clockOffset;
+
+let showAll = false, cur = -2, ticker = null;
+const idxAt = (w) => TITHIS.findIndex((t) => t.s <= w && w < t.e);
+const sunriseCell = (t) => { const ds = t.udaya_dates ? t.udaya_dates.split(", ") : [];
+  return ds.length ? ds.map(dayLabel).join(" + ") + (ds.length > 1 ? " (2 days)" : "") : "\u2014"; };
+
+function renderNow(w) {
+  const box = $("nowbody"), n = TITHIS.length;
+  if (cur < 0) {
+    box.innerHTML = `<p class="empty">The current time is outside the calculated range (${fmtDT(TITHIS[0].tithi_start)} \u2013 ${fmtDT(TITHIS[n - 1].tithi_end)}). Run main.py again to refresh it.</p>`;
+    return;
+  }
+  const t = TITHIS[cur], up = TITHIS.slice(cur + 1, cur + 3);
+  box.innerHTML = `<div class="now-main">${moonSvg(t.tithi_number, 56)}<div>
+      <div class="now-name">${t.tithi_name}<small>tithi ${t.tithi_number}</small></div>
+      <div class="now-times">began <b>${fmtDT(t.tithi_start)}</b> \u00b7 ends <b>${fmtDT(t.tithi_end)}</b></div>
+      <div class="countdown">ends in <b id="cd"></b></div>
+      <div class="progress"><i id="prog"></i></div></div></div>
+    ${up.length ? `<div class="now-next">${up.map((u, i) =>
+      `<div>${i ? "Then" : "Next"}: <b>${u.tithi_name}</b> begins <b>${fmtDT(u.tithi_start)}</b> <span class="muted" data-until="${u.s}"></span></div>`).join("")}</div>` : ""}`;
+}
+
+function renderList() {
+  const w = nowWall(), n = TITHIS.length;
+  cur = idxAt(w);
+  const anchor = cur >= 0 ? cur : (w < TITHIS[0].s ? 0 : n - 1);
+  const lo = showAll ? 0 : Math.max(0, Math.min(anchor - 2, n - 12)), hi = showAll ? n : Math.min(n, lo + 12);
+  $("tbody").innerHTML = TITHIS.slice(lo, hi).map((t, k) => {
+    const i = lo + k, past = cur >= 0 ? i < cur : t.e <= w;
+    return `<tr class="${i === cur ? "cur" : past ? "past" : ""}${t.kshaya ? " ks" : ""}"${i === cur ? ' aria-current="true"' : ""}>` +
+      `<td><span class="tn">${moonSvg(t.tithi_number, 22)}<span>${t.tithi_name}</span><small>${t.tithi_number}</small>` +
+      `${i === cur ? '<span class="nowbadge">NOW</span>' : ""}${t.kshaya ? '<span class="tag">skipped</span>' : ""}</span></td>` +
+      `<td data-l="Begins" title="${t.tithi_start}">${fmtDT(t.tithi_start)}</td><td data-l="Ends" title="${t.tithi_end}">${fmtDT(t.tithi_end)}</td>` +
+      `<td class="opt">${hhmm(t.duration_hours)}</td><td class="opt">${sunriseCell(t)}</td>` +
+      `<td class="when" data-s="${t.s}" data-e="${t.e}"></td></tr>`;
+  }).join("");
+  const more = $("showall");
+  more.hidden = n <= 12;
+  more.textContent = showAll ? "Show fewer" : `Show all ${n} tithis`;
+  renderNow(w);
+  updateLive(w);
+}
+
+function updateLive(w) {
+  const stamp = toStamp(w);
+  $("clock").innerHTML = `${dayLabel(stamp)} ${stamp.slice(0, 4)} \u00b7 <b>${stamp.slice(11)}</b> \u00b7 ${meta.timezone}`;
+  if (cur >= 0) {
+    const t = TITHIS[cur];
+    $("cd").textContent = fmtDur(t.e - w, true);
+    $("prog").style.width = `${Math.min(100, Math.max(0, ((w - t.s) / (t.e - t.s)) * 100))}%`;
+  }
+  for (const el of document.querySelectorAll("[data-until]")) el.textContent = `(in ${fmtDur(+el.dataset.until - w)})`;
+  for (const td of document.querySelectorAll("#tbody td[data-s]")) {
+    const s = +td.dataset.s, e = +td.dataset.e;
+    td.textContent = w >= e ? "ended" : w >= s ? `ends in ${fmtDur(e - w)}` : `in ${fmtDur(s - w)}`;
+  }
+}
+
+function tick() {
+  const w = nowWall();
+  if (idxAt(w) !== cur) renderList();               // crossed a boundary: highlight moves, the window slides
+  else updateLive(w);
+}
+function startTicking() {
+  stopTicking();
+  const loop = () => {
+    tick();
+    const w = nowWall();
+    let wait = (1 - ((w * 86400) % 1)) * 1000 + 20;                // next whole second of the page's own clock ...
+    if (cur >= 0) wait = Math.min(wait, (TITHIS[cur].e - w) * 86400000 + 30);   // ... or the exact tithi boundary
+    ticker = setTimeout(loop, Math.max(30, wait));
+  };
+  cur = -2; loop();
+}
+function stopTicking() { clearTimeout(ticker); ticker = null; }
+document.addEventListener("visibilitychange", () => { if (!document.hidden && ticker) tick(); });
+
+function answerText() {
+  const w = nowWall(), i = idxAt(w);
+  if (i < 0) return "The current time is outside the calculated range.";
+  const t = TITHIS[i], nx = TITHIS.slice(i + 1, i + 4);
+  return `Now (${fmtDT(toStamp(w))}, ${meta.timezone}): ${t.tithi_name} (tithi ${t.tithi_number}) began ${fmtDT(t.tithi_start)} and ends ${fmtDT(t.tithi_end)}.` +
+    (nx.length ? ` Next: ${nx.map((u) => `${u.tithi_name} from ${fmtDT(u.tithi_start)}`).join("; ")}.` : "");
+}
+async function copyAnswer() {
+  const text = answerText(), btn = $("copy");
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; }
+  catch (e) {                                         // file:// is not always a secure context: fall back
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.style.cssText = "position:fixed;opacity:0"; document.body.appendChild(ta); ta.select();
+    try { ok = document.execCommand("copy"); } catch (e2) { ok = false; }
+    ta.remove();
+  }
+  btn.textContent = ok ? "Copied" : "Copy failed";
+  setTimeout(() => { btn.textContent = "Copy answer"; }, 1600);
+}
+
+function showView(v) {
+  if (v === "list" && !TITHIS.length) v = "calendar";
+  const list = v === "list";
+  $("view-cal").hidden = list; $("view-list").hidden = !list; $("nav").hidden = list;
+  $("layers").hidden = list || presets.length < 2;
+  for (const b of $("views").children) b.setAttribute("aria-pressed", String(b.dataset.v === v));
+  $("title").textContent = list ? "Tithi list" : P.title;
+  if (list) startTicking(); else stopTicking();
+}
+
+if (TITHIS.length) {
+  $("view-list").innerHTML = `
+    <div class="now"><div class="now-top"><div id="clock" class="clock"></div><button type="button" id="copy" class="copy">Copy answer</button></div>
+      <div id="nowbody"></div></div>
+    <div class="tablewrap"><table class="ttable"><caption class="sr">Tithis in time order</caption>
+      <thead><tr><th>Tithi</th><th>Begins</th><th>Ends</th><th class="opt">Length</th><th class="opt">Sunrise day</th><th>When</th></tr></thead>
+      <tbody id="tbody"></tbody></table></div>
+    <button type="button" id="showall" class="more"></button>
+    <p class="hint">All times local (${meta.timezone}). Hover a time for seconds.</p>`;
+  $("copy").onclick = copyAnswer;
+  $("showall").onclick = () => { showAll = !showAll; renderList(); };
+  $("views").addEventListener("click", (ev) => { const b = ev.target.closest("button"); if (b) location.hash = b.dataset.v; });
+  window.addEventListener("hashchange", () => showView(location.hash === "#list" ? "list" : "calendar"));
+} else {
+  $("views").hidden = true;
+}
 setPreset(0);
+showView(TITHIS.length && location.hash === "#list" ? "list" : "calendar");
 </script>
 </body>
 </html>

@@ -47,6 +47,11 @@ def test_render_embeds_data_and_is_self_contained(tmp_path):
     assert "http://" not in html and "https://" not in html      # no external requests
 
 
+def test_page_has_list_view_only_data_it_needs(tmp_path):
+    html = render_page([(HINDU_SHAUCHA, frame())], timeline(), Location(), tmp_path / "i.html").read_text(encoding="utf-8")
+    assert 'id="view-list"' in html and 'data-v="list"' in html and "nowWall" in html
+
+
 def test_page_without_timeline(tmp_path):
     out = render_page([(BUDDHIST_UPOSATHA, frame(BUDDHIST_UPOSATHA, 10))], None, Location(), tmp_path / "b.html")
     assert "UPOSATHA" in out.read_text(encoding="utf-8")
