@@ -48,12 +48,12 @@ button:focus { outline: 4px solid var(--accent); outline-offset: 2px; }
 <body>
 <main>
   <p class="top"><span id="badge" class="badge"></span></p>
-  <section class="card" aria-label="Тітхі">
+  <section class="card" id="card">
     <div class="num" id="num"></div>
     <p class="name" id="name"></p>
     <dl class="when">
-      <div><dt>Початок</dt><dd id="start"></dd></div>
-      <div><dt>Кінець</dt><dd id="end"></dd></div>
+      <div><dt id="lblStart"></dt><dd id="start"></dd></div>
+      <div><dt id="lblEnd"></dt><dd id="end"></dd></div>
     </dl>
   </section>
   <button type="button" id="play" class="play" aria-label="Слухати тітхі"></button>
@@ -71,8 +71,19 @@ const $ = (id) => document.getElementById(id);
 const tithis = DATA.tithis, meta = DATA.meta;
 
 // ---------------------------------------------------------------------------------------------
-// Languages. To add one, add an entry with the same keys (ui, sentence(), voices) and open ?lang=xx.
+// Languages. A pack = { code, locale, ui{...}, dateLine(parts), sentence(n, startParts, endParts, kind) }.
+// To add one: write a pack like UK/RU/PL below, put it into LANGS, open ?lang=xx (or let a voice select it).
+// Automatic mode: the first language (uk, ru, pl) that has a voice on the phone is used for EVERYTHING -
+// buttons, labels and the spoken phrase - so a Russian voice never reads Ukrainian text.
 // ---------------------------------------------------------------------------------------------
+const two = (n) => (n < 10 ? "0" : "") + n;
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const minuteForms = (m, units, teens, tens, one, few, many) => {        // shared by uk / ru: "двадцять одна хвилина"
+  const words = m < 10 ? units[m] : m < 20 ? teens[m - 10] : tens[Math.floor(m / 10)] + (m % 10 ? " " + units[m % 10] : "");
+  const last = m % 10, tail = m % 100;
+  return words + " " + (tail >= 11 && tail <= 14 ? many : last === 1 ? one : last >= 2 && last <= 4 ? few : many);
+};
+
 const UK = (() => {
   const ORD = ["", "перший", "другий", "третій", "четвертий", "п'ятий", "шостий", "сьомий", "восьмий", "дев'ятий", "десятий",
     "одинадцятий", "дванадцятий", "тринадцятий", "чотирнадцятий", "п'ятнадцятий", "шістнадцятий", "сімнадцятий",
@@ -87,51 +98,125 @@ const UK = (() => {
     "сімнадцять", "вісімнадцять", "дев'ятнадцять"];
   const TENS = ["", "", "двадцять", "тридцять", "сорок", "п'ятдесят"];
   const MONTHS = ["січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада", "грудня"];
-  const WEEKDAYS_ACC = ["неділю", "понеділок", "вівторок", "середу", "четвер", "п'ятницю", "суботу"];   // after "у", index = JS getUTCDay()
-  const WEEKDAYS_NOM = ["неділя", "понеділок", "вівторок", "середа", "четвер", "п'ятниця", "субота"];
-  const MONTHS_SHORT = MONTHS;
-
-  const minuteWord = (m) => {
-    const n = m < 10 ? UNITS[m] : m < 20 ? TEENS[m - 10] : TENS[Math.floor(m / 10)] + (m % 10 ? " " + UNITS[m % 10] : "");
-    const last = m % 10, tail = m % 100;
-    const noun = tail >= 11 && tail <= 14 ? "хвилин" : last === 1 ? "хвилина" : last >= 2 && last <= 4 ? "хвилини" : "хвилин";
-    return n + " " + noun;
-  };
-  const timeWords = (h, m) => (h === 11 ? "об" : "о") + " " + hourLoc(h) + " годині " + (m === 0 ? "рівно" : minuteWord(m));
-  const when = (p) => "у " + WEEKDAYS_ACC[p.wd] + ", " + ordGen(p.day) + " " + MONTHS[p.month - 1] + ", " + timeWords(p.hour, p.minute);
-  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-
+  const WEEKDAY_ACC = ["у неділю", "у понеділок", "у вівторок", "у середу", "у четвер", "у п'ятницю", "у суботу"];   // index = JS getUTCDay()
+  const WEEKDAY_NOM = ["неділя", "понеділок", "вівторок", "середа", "четвер", "п'ятниця", "субота"];
+  const timeWords = (h, m) => (h === 11 ? "об" : "о") + " " + hourLoc(h) + " годині " +
+    (m === 0 ? "рівно" : minuteForms(m, UNITS, TEENS, TENS, "хвилина", "хвилини", "хвилин"));
+  const when = (p) => WEEKDAY_ACC[p.wd] + ", " + ordGen(p.day) + " " + MONTHS[p.month - 1] + ", " + timeWords(p.hour, p.minute);
   return {
     code: "uk", locale: "uk-UA",
     ui: {
-      title: "Тітхі", play: "▶ Слухати", playLabel: "Слухати тітхі", prev: "◀ Попередній", prevLabel: "Попередній тітхі",
-      next: "Наступний ▶", nextLabel: "Наступний тітхі", today: "Повернутися до сьогодні",
-      start: "Початок", end: "Кінець",
+      title: "Тітхі", card: "Тітхі", play: "▶ Слухати", playLabel: "Слухати тітхі", prev: "◀ Попередній", prevLabel: "Попередній тітхі",
+      next: "Наступний ▶", nextLabel: "Наступний тітхі", today: "Повернутися до сьогодні", start: "Початок", end: "Кінець",
       badgeNow: "Сьогодні · зараз триває", badgePast: "Вже закінчився", badgeFuture: "Ще не почався",
       noMoreNext: "Далі даних немає. Підключіться до інтернету, щоб оновити застосунок.",
       noMorePrev: "Раніше даних немає.",
       outOfRange: "Поточний час поза межами даних. Підключіться до інтернету, щоб оновити застосунок.",
-      voiceOk: "Голос: українська.",
-      voiceFallback: { ru: "Українського голосу немає, говорить російський. Щоб додати український: Налаштування, Універсальний доступ, Промовляння, Голоси.",
-                       pl: "Українського голосу немає, говорить польський. Щоб додати український: Налаштування, Універсальний доступ, Промовляння, Голоси." },
-      voiceNone: "Озвучення недоступне на цьому пристрої. Тут немає жодного голосу.",
-      spokenFail: "Не вдалося озвучити. Перевірте звук і голос у налаштуваннях.",
       offline: "Працює без інтернету.",
+      spokenFail: "Не вдалося озвучити. Перевірте звук і голос у налаштуваннях.",
     },
-    voiceOrder: ["uk", "ru", "pl"],
-    dateLine: (p) => cap(WEEKDAYS_NOM[p.wd]) + ", " + p.day + " " + MONTHS_SHORT[p.month - 1] + ", " + two(p.hour) + ":" + two(p.minute),
-    // kind: "now" | "past" | "future"
-    sentence: (n, s, e, kind) => {
+    dateLine: (p) => cap(WEEKDAY_NOM[p.wd]) + ", " + p.day + " " + MONTHS[p.month - 1] + ", " + two(p.hour) + ":" + two(p.minute),
+    sentence: (n, s, e, kind) => {                     // kind: "now" | "past" | "future"
       const head = kind === "now" ? "Сьогодні " + ORD[n] + " тітхі." : cap(ORD[n]) + " тітхі.";
-      const startVerb = kind === "future" ? "Почнеться" : "Почався";
-      const endVerb = kind === "past" ? "Закінчився" : "Закінчиться";
-      return head + " " + startVerb + " " + when(s) + ". " + endVerb + " " + when(e) + ".";
+      return head + " " + (kind === "future" ? "Почнеться" : "Почався") + " " + when(s) + ". " +
+        (kind === "past" ? "Закінчився" : "Закінчиться") + " " + when(e) + ".";
     },
   };
 })();
-const I18N = { uk: UK };
-const two = (n) => (n < 10 ? "0" : "") + n;
-let L = I18N[new URLSearchParams(location.search).get("lang")] || UK;
+
+const RU = (() => {
+  const ORD = ["", "первый", "второй", "третий", "четвёртый", "пятый", "шестой", "седьмой", "восьмой", "девятый", "десятый",
+    "одиннадцатый", "двенадцатый", "тринадцатый", "четырнадцатый", "пятнадцатый", "шестнадцатый", "семнадцатый",
+    "восемнадцатый", "девятнадцатый", "двадцатый", "двадцать первый", "двадцать второй", "двадцать третий",
+    "двадцать четвёртый", "двадцать пятый", "двадцать шестой", "двадцать седьмой", "двадцать восьмой",
+    "двадцать девятый", "тридцатый", "тридцать первый"];
+  const ordGen = (n) => ORD[n].replace(/ый$/, "ого").replace(/ой$/, "ого").replace(/ий$/, "ьего");   // третий -> третьего
+  const HOURS = ["ноль", "один", "два", "три", "четыре", "пять", "шесть", "семь", "восемь", "девять", "десять", "одиннадцать",
+    "двенадцать", "тринадцать", "четырнадцать", "пятнадцать", "шестнадцать", "семнадцать", "восемнадцать", "девятнадцать",
+    "двадцать", "двадцать один", "двадцать два", "двадцать три"];
+  const hourNoun = (h) => (h % 10 === 1 && h !== 11 ? "час" : h % 10 >= 2 && h % 10 <= 4 && (h < 12 || h > 14) ? "часа" : "часов");
+  const hourWords = (h) => (h === 1 ? "в час" : "в " + HOURS[h] + " " + hourNoun(h));
+  const UNITS = ["", "одна", "две", "три", "четыре", "пять", "шесть", "семь", "восемь", "девять"];
+  const TEENS = ["десять", "одиннадцать", "двенадцать", "тринадцать", "четырнадцать", "пятнадцать", "шестнадцать",
+    "семнадцать", "восемнадцать", "девятнадцать"];
+  const TENS = ["", "", "двадцать", "тридцать", "сорок", "пятьдесят"];
+  const MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
+  const WEEKDAY_ACC = ["в воскресенье", "в понедельник", "во вторник", "в среду", "в четверг", "в пятницу", "в субботу"];
+  const WEEKDAY_NOM = ["воскресенье", "понедельник", "вторник", "среда", "четверг", "пятница", "суббота"];
+  const timeWords = (h, m) => hourWords(h) + " " + (m === 0 ? "ровно" : minuteForms(m, UNITS, TEENS, TENS, "минута", "минуты", "минут"));
+  const when = (p) => WEEKDAY_ACC[p.wd] + ", " + ordGen(p.day) + " " + MONTHS[p.month - 1] + ", " + timeWords(p.hour, p.minute);
+  return {
+    code: "ru", locale: "ru-RU",
+    ui: {
+      title: "Титхи", card: "Титхи", play: "▶ Слушать", playLabel: "Слушать титхи", prev: "◀ Предыдущий", prevLabel: "Предыдущий титхи",
+      next: "Следующий ▶", nextLabel: "Следующий титхи", today: "Вернуться к сегодняшнему", start: "Начало", end: "Конец",
+      badgeNow: "Сегодня · идёт сейчас", badgePast: "Уже закончился", badgeFuture: "Ещё не начался",
+      noMoreNext: "Дальше данных нет. Подключитесь к интернету, чтобы обновить приложение.",
+      noMorePrev: "Раньше данных нет.",
+      outOfRange: "Текущее время вне диапазона данных. Подключитесь к интернету, чтобы обновить приложение.",
+      offline: "Работает без интернета.",
+      spokenFail: "Не удалось озвучить. Проверьте звук и голос в настройках.",
+    },
+    dateLine: (p) => cap(WEEKDAY_NOM[p.wd]) + ", " + p.day + " " + MONTHS[p.month - 1] + ", " + two(p.hour) + ":" + two(p.minute),
+    sentence: (n, s, e, kind) => {
+      const head = kind === "now" ? "Сегодня " + ORD[n] + " титхи." : cap(ORD[n]) + " титхи.";
+      return head + " " + (kind === "future" ? "Начнётся" : "Начался") + " " + when(s) + ". " +
+        (kind === "past" ? "Закончился" : "Закончится") + " " + when(e) + ".";
+    },
+  };
+})();
+
+const PL = (() => {
+  const ORD = ["", "pierwszy", "drugi", "trzeci", "czwarty", "piąty", "szósty", "siódmy", "ósmy", "dziewiąty", "dziesiąty",
+    "jedenasty", "dwunasty", "trzynasty", "czternasty", "piętnasty", "szesnasty", "siedemnasty", "osiemnasty", "dziewiętnasty",
+    "dwudziesty", "dwudziesty pierwszy", "dwudziesty drugi", "dwudziesty trzeci", "dwudziesty czwarty", "dwudziesty piąty",
+    "dwudziesty szósty", "dwudziesty siódmy", "dwudziesty ósmy", "dwudziesty dziewiąty", "trzydziesty", "trzydziesty pierwszy"];
+  const each = (phrase, f) => phrase.split(" ").map(f).join(" ");               // every word of "dwudziesty pierwszy" declines
+  const genitive = (w) => w.replace(/y$/, "ego").replace(/i$/, "iego");          // pierwszy -> pierwszego, trzeci -> trzeciego
+  const locative = (w) => w.replace(/y$/, "ej").replace(/i$/, "iej");            // piąty -> piątej, drugi -> drugiej
+  const UNITS = ["", "jeden", "dwa", "trzy", "cztery", "pięć", "sześć", "siedem", "osiem", "dziewięć"];
+  const TEENS = ["dziesięć", "jedenaście", "dwanaście", "trzynaście", "czternaście", "piętnaście", "szesnaście",
+    "siedemnaście", "osiemnaście", "dziewiętnaście"];
+  const TENS = ["", "", "dwadzieścia", "trzydzieści", "czterdzieści", "pięćdziesiąt"];
+  const MONTHS = ["stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września", "października", "listopada", "grudnia"];
+  const WEEKDAY_ACC = ["w niedzielę", "w poniedziałek", "we wtorek", "w środę", "w czwartek", "w piątek", "w sobotę"];
+  const WEEKDAY_NOM = ["niedziela", "poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota"];
+  const minuteWords = (m) => (m < 10 ? "zero " + UNITS[m] : m < 20 ? TEENS[m - 10] : TENS[Math.floor(m / 10)] + (m % 10 ? " " + UNITS[m % 10] : ""));
+  const timeWords = (h, m) => h === 0 ? (m === 0 ? "o północy" : "o godzinie zero " + minuteWords(m))
+    : "o " + each(ORD[h], locative) + " " + (m === 0 ? "równo" : minuteWords(m));
+  const when = (p) => WEEKDAY_ACC[p.wd] + ", " + each(ORD[p.day], genitive) + " " + MONTHS[p.month - 1] + ", " + timeWords(p.hour, p.minute);
+  return {
+    code: "pl", locale: "pl-PL",
+    ui: {
+      title: "Tithi", card: "Tithi", play: "▶ Słuchaj", playLabel: "Słuchaj tithi", prev: "◀ Poprzedni", prevLabel: "Poprzedni tithi",
+      next: "Następny ▶", nextLabel: "Następny tithi", today: "Wróć do dzisiaj", start: "Początek", end: "Koniec",
+      badgeNow: "Dzisiaj · trwa teraz", badgePast: "Już się zakończył", badgeFuture: "Jeszcze się nie rozpoczął",
+      noMoreNext: "Dalej nie ma danych. Połącz się z internetem, aby zaktualizować aplikację.",
+      noMorePrev: "Wcześniej nie ma danych.",
+      outOfRange: "Bieżący czas jest poza zakresem danych. Połącz się z internetem, aby zaktualizować aplikację.",
+      offline: "Działa bez internetu.",
+      spokenFail: "Nie udało się odczytać. Sprawdź dźwięk i głos w ustawieniach.",
+    },
+    dateLine: (p) => cap(WEEKDAY_NOM[p.wd]) + ", " + p.day + " " + MONTHS[p.month - 1] + ", " + two(p.hour) + ":" + two(p.minute),
+    sentence: (n, s, e, kind) => {
+      const head = kind === "now" ? "Dzisiaj jest " + ORD[n] + " tithi." : cap(ORD[n]) + " tithi.";
+      return head + " " + (kind === "future" ? "Rozpocznie się" : "Rozpoczął się") + " " + when(s) + ". " +
+        (kind === "past" ? "Zakończył się" : "Zakończy się") + " " + when(e) + ".";
+    },
+  };
+})();
+
+const LANGS = { uk: UK, ru: RU, pl: PL };
+const I18N = LANGS;
+// Messages for the person who operates the phone (not for the listener) are always Ukrainian.
+const HELPER = {
+  voiceFallback: { ru: "Українського голосу немає, тому все російською. Щоб додати український: Налаштування, Універсальний доступ, Промовляння, Голоси.",
+                   pl: "Українського голосу немає, тому все польською. Щоб додати український: Налаштування, Універсальний доступ, Промовляння, Голоси." },
+  voiceNone: "Озвучення недоступне на цьому пристрої. Тут немає жодного голосу.",
+  voiceMissing: "Для вибраної мови на цьому пристрої немає голосу.",
+};
+const FORCED = LANGS[new URLSearchParams(location.search).get("lang")] ? new URLSearchParams(location.search).get("lang") : null;
+let L = LANGS[FORCED] || UK;
 
 // ---------------------------------------------------------------------------------------------
 // Time. Data times are local wall-clock strings; "now" is read in the calculation's time zone.
@@ -157,43 +242,47 @@ const currentIndex = () => { const w = nowWall(); for (let i = 0; i < T.length; 
 const kindOf = (i) => { const w = nowWall(); return w >= T[i].e ? "past" : w < T[i].s ? "future" : "now"; };
 
 // ---------------------------------------------------------------------------------------------
-// Speech
+// Speech and language selection
 // ---------------------------------------------------------------------------------------------
 const synth = window.speechSynthesis || null;
 let voices = [], utterance = null, unlocked = false;
-const normLang = (v) => (v.lang || "").toLowerCase().replace("_", "-");
-function loadVoices() { if (synth) { try { voices = synth.getVoices() || []; } catch (e) { voices = []; } } updateVoiceStatus(); }
+const normLang = (v) => (v.lang || "").toLowerCase().replace("_", "-").split("-")[0];
 function pickVoice() {
-  for (let k = 0; k < L.voiceOrder.length; k++) {
-    const code = L.voiceOrder[k];
-    for (let i = 0; i < voices.length; i++) if (normLang(voices[i]).split("-")[0] === code) return { voice: voices[i], code: code };
-  }
+  const order = FORCED ? [FORCED] : ["uk", "ru", "pl"];
+  for (let k = 0; k < order.length; k++)
+    for (let i = 0; i < voices.length; i++) if (normLang(voices[i]) === order[k]) return { voice: voices[i], code: order[k] };
   return null;
 }
 function setStatus(text) { const el = $("status"); el.textContent = text || ""; el.hidden = !text; }
-function updateVoiceStatus() {
-  if (!synth) { setStatus(L.ui.voiceNone); return; }
-  if (!voices.length) { setStatus(""); return; }          // list may still be loading; speaking with lang only still works
-  const pick = pickVoice();
-  if (!pick) setStatus(L.ui.voiceNone);
-  else if (pick.code !== L.voiceOrder[0]) setStatus(L.ui.voiceFallback[pick.code] || "");
-  else setStatus("");
+function setLanguage(code) {                           // a fallback voice switches the whole page to its language
+  if (L.code === code) return;
+  L = LANGS[code]; document.documentElement.lang = code; applyTexts(); render();
 }
-function unlock() {                                      // iOS only allows speech after a tap: warm it up with silence
+function syncVoice() {
+  if (!synth) { setStatus(HELPER.voiceNone); return null; }
+  if (!voices.length) { setStatus(""); return null; }  // list may still be loading; speaking with lang only still works
+  const pick = pickVoice();
+  if (pick && !FORCED) setLanguage(pick.code);
+  if (!pick) setStatus(FORCED ? HELPER.voiceMissing : HELPER.voiceNone);
+  else setStatus(!FORCED && pick.code !== "uk" ? HELPER.voiceFallback[pick.code] : "");
+  return pick;
+}
+function loadVoices() { if (synth) { try { voices = synth.getVoices() || []; } catch (e) { voices = []; } } return syncVoice(); }
+function unlock() {                                    // iOS only allows speech after a tap: warm it up with silence
   if (unlocked || !synth) return;
   unlocked = true;
   try { const u = new SpeechSynthesisUtterance(""); u.volume = 0; synth.speak(u); } catch (e) { /* ignore */ }
 }
 function speak(text) {
-  if (!synth) { setStatus(L.ui.voiceNone); return; }
+  if (!synth) { setStatus(HELPER.voiceNone); return; }
   const pick = pickVoice();
   const go = () => {
     const u = new SpeechSynthesisUtterance(text);
     u.lang = pick ? pick.voice.lang : L.locale;
     if (pick) u.voice = pick.voice;
     u.rate = 0.9; u.pitch = 1; u.volume = 1;
-    u.onerror = (ev) => { if (!ev || ev.error !== "interrupted" && ev.error !== "canceled") setStatus(L.ui.spokenFail); };
-    utterance = u;                                        // keep a reference: Safari may drop utterances that get garbage-collected
+    u.onerror = (ev) => { if (!ev || (ev.error !== "interrupted" && ev.error !== "canceled")) setStatus(L.ui.spokenFail); };
+    utterance = u;                                     // keep a reference: Safari may drop utterances that get garbage-collected
     synth.speak(u);
   };
   if (synth.speaking || synth.pending) { synth.cancel(); setTimeout(go, 80); } else go();
@@ -204,6 +293,16 @@ function speak(text) {
 // ---------------------------------------------------------------------------------------------
 let idx = 0, followNow = true, boundaryTimer = null;
 const textFor = (i) => { const t = T[i]; return L.sentence(t.n, parts(t.startStamp), parts(t.endStamp), kindOf(i)); };
+
+function applyTexts() {
+  document.title = L.ui.title;
+  $("card").setAttribute("aria-label", L.ui.card);
+  $("lblStart").textContent = L.ui.start; $("lblEnd").textContent = L.ui.end;
+  $("play").textContent = L.ui.play; $("play").setAttribute("aria-label", L.ui.playLabel);
+  $("prev").textContent = L.ui.prev; $("prev").setAttribute("aria-label", L.ui.prevLabel);
+  $("next").textContent = L.ui.next; $("next").setAttribute("aria-label", L.ui.nextLabel);
+  $("today").textContent = L.ui.today;
+}
 
 function render() {
   const t = T[idx], kind = kindOf(idx);
@@ -218,15 +317,14 @@ function render() {
   $("today").hidden = kind === "now" || currentIndex() < 0;
 }
 
-function goToNow(silent) {
+function goToNow() {
   const ci = currentIndex();
-  if (ci >= 0) { idx = ci; followNow = true; setStatusKeep(); }
+  if (ci >= 0) { idx = ci; followNow = true; syncVoice(); }
   else { idx = nowWall() < T[0].s ? 0 : T.length - 1; followNow = false; setStatus(L.ui.outOfRange); }
   render(); scheduleBoundary();
 }
-function setStatusKeep() { updateVoiceStatus(); }
 
-function scheduleBoundary() {                              // when the current tithi ends the page moves on by itself (silently)
+function scheduleBoundary() {                          // when the current tithi ends the page moves on by itself (silently)
   clearTimeout(boundaryTimer);
   const ci = currentIndex();
   if (ci < 0) return;
@@ -235,33 +333,31 @@ function scheduleBoundary() {                              // when the current t
 }
 
 function step(delta) {
-  unlock();
+  unlock(); loadVoices();                              // (the language may switch here, before the phrase is built)
   const next = idx + delta;
   if (next < 0 || next >= T.length) { speak(delta > 0 ? L.ui.noMoreNext : L.ui.noMorePrev); return; }
   idx = next; followNow = idx === currentIndex();
   render();
-  speak(textFor(idx));                                     // spoken right away, as requested
+  speak(textFor(idx));                                 // spoken right away, as requested
 }
 
 function init() {
-  $("play").textContent = L.ui.play; $("play").setAttribute("aria-label", L.ui.playLabel);
-  $("prev").textContent = L.ui.prev; $("prev").setAttribute("aria-label", L.ui.prevLabel);
-  $("next").textContent = L.ui.next; $("next").setAttribute("aria-label", L.ui.nextLabel);
-  $("today").textContent = L.ui.today;
-  $("play").onclick = () => { unlock(); speak(textFor(idx)); };
+  applyTexts();
+  document.documentElement.lang = L.code;
+  $("play").onclick = () => { unlock(); loadVoices(); speak(textFor(idx)); };
   $("prev").onclick = () => step(-1);
   $("next").onclick = () => step(1);
-  $("today").onclick = () => { unlock(); goToNow(); speak(textFor(idx)); };
+  $("today").onclick = () => { unlock(); loadVoices(); goToNow(); speak(textFor(idx)); };
   document.addEventListener("touchstart", unlock, { passive: true, once: true });
   document.addEventListener("visibilitychange", () => { if (!document.hidden && followNow) goToNow(); else if (!document.hidden) { render(); scheduleBoundary(); } });
   window.addEventListener("pageshow", () => { if (followNow) goToNow(); });
   window.addEventListener("offline", () => setStatus(L.ui.offline));
-  window.addEventListener("online", updateVoiceStatus);
+  window.addEventListener("online", syncVoice);
   if (synth) {
     loadVoices();
     if ("onvoiceschanged" in synth) synth.onvoiceschanged = loadVoices;
     let tries = 0; const poll = setInterval(() => { loadVoices(); if (voices.length || ++tries > 12) clearInterval(poll); }, 250);   // older iOS may not fire the event
-  } else updateVoiceStatus();
+  } else syncVoice();
   const secure = location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1";
   if ("serviceWorker" in navigator && secure) navigator.serviceWorker.register("sw.js").catch(() => {});
   goToNow();
