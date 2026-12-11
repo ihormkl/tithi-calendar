@@ -18,7 +18,7 @@ from shaucha.archive import RollingArchive, archive_path
 from shaucha.astro import SwissEphemeris, TithiEngine
 from shaucha.builder import build_tithi_timeline, compute_day_facts, rate_days
 from shaucha.config import ARCHIVE_DIR, DATA_DIR, SWISSEPH_PATH, Location, PRESETS_DIR
-from shaucha.export import render_page
+from shaucha.export import render_listen, render_page
 from shaucha.perf import REGISTRY
 from shaucha.rules import PresetError, load_presets
 from shaucha.sun import SkyfieldSun
@@ -36,6 +36,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                    help="calendar_<preset>.csv and tithi_timeline.csv go here")
     p.add_argument("--html", type=Path, default=Path("web/index.html"), help="static page to render")
     p.add_argument("--no-html", action="store_true")
+    p.add_argument("--listen", type=Path, default=Path("web/listen.html"), help="phone page with spoken tithis")
+    p.add_argument("--no-listen", action="store_true")
     p.add_argument("--archive-dir", type=Path, default=ARCHIVE_DIR)
     p.add_argument("--no-archive", action="store_true")
     p.add_argument("--keep-days", type=int, default=365, help="archive retention of past days")
@@ -88,6 +90,9 @@ def run(argv: list[str] | None = None, *, engine: TithiEngine | None = None, sun
 
     if not args.no_html:
         log.info("wrote %s", render_page(frames, timeline, location, args.html))
+
+    if not args.no_listen:
+        log.info("wrote %s", render_listen(timeline, location, args.listen))
 
     if args.profile:
         print("\n" + REGISTRY.report())

@@ -20,6 +20,7 @@ from .rules import RuleSet
 
 PLACEHOLDER = "/*__DATA__*/null"
 TEMPLATE = Path(__file__).resolve().parent.parent / "web" / "template.html"
+LISTEN_TEMPLATE = Path(__file__).resolve().parent.parent / "web" / "listen_template.html"
 
 
 def _records(df: pd.DataFrame) -> list[dict]:
@@ -66,3 +67,33 @@ def render_page(presets: Sequence[tuple[RuleSet, pd.DataFrame]], timeline: pd.Da
     out.write_text(html.replace(PLACEHOLDER, data, 1), encoding="utf-8")
     return out
 
+
+
+def build_listen_payload(timeline: pd.DataFrame, location: Location) -> dict:
+    """Minimal data for the audio page: the tithis in order, local wall-clock start/end."""
+    return {
+        "meta": {
+            "timezone": location.tz_name,
+            "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+            "first": str(timeline["tithi_start"].iloc[0]) if len(timeline) else None,
+            "last": str(timeline["tithi_end"].iloc[-1]) if len(timeline) else None,
+        },
+        "tithis": [{"n": int(r.tithi_number), "name": r.tithi_name, "s": r.tithi_start, "e": r.tithi_end}
+                   for r in timeline.itertuples()],
+    }
+
+
+@timed_fn("export.render_listen")
+def render_listen(timeline: pd.DataFrame, location: Location, out_path: Path | str,
+                  template: Path = LISTEN_TEMPLATE) -> Path:
+    """The phone page (web/listen_template.html) with the tithi timeline embedded."""
+    if timeline is None or not len(timeline):
+        raise ValueError("render_listen needs a non-empty tithi timeline")
+    html = template.read_text(encoding="utf-8")
+    if PLACEHOLDER not in html:
+        raise ValueError(f"{template} is missing the {PLACEHOLDER!r} placeholder")
+    data = json.dumps(build_listen_payload(timeline, location), ensure_ascii=False).replace("</", "<\\/")
+    out = Path(out_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(html.replace(PLACEHOLDER, data, 1), encoding="utf-8")
+    return out
