@@ -118,6 +118,35 @@ The clock follows the time zone of the calculation (`LOCATION_TZ`), not the brow
 For screenshots or testing you can pin the clock: `web/index.html?now=2026-12-09 14:07:00#list` (wall time in
 that zone; it keeps ticking from there). The range comes from `--days`; outside it the card says so.
 
+## Phone page for listening (`listen.html`) - iPhone / GitHub Pages
+
+A large-button page that **says** the tithi aloud in Ukrainian: *"Сьогодні двадцятий тітхі. Почався у п'ятницю,
+одинадцятого грудня, о п'ятій годині одинадцять хвилин. Закінчиться у суботу, ..."*. It opens on the tithi that is
+running right now; **Попередній / Наступний** step through all tithis in order (..., 29, 30, 1, 2, ...) and speak
+immediately; **Слухати** repeats; **Повернутися до сьогодні** appears once you have stepped away. For other tithis the
+words change accordingly ("Почнеться", "Закінчився"). When the running tithi ends, the screen moves on by itself (silently).
+
+* **Voice**: the phone's own speech synthesis (Web Speech API). Order: Ukrainian, then Russian, then Polish (the
+  Ukrainian text is then read with that voice's pronunciation, and the page says so). Install the Ukrainian voice:
+  Settings -> Accessibility -> Spoken Content -> Voices -> Ukrainian. Speech only starts after a tap (iOS rule).
+* **Offline**: after the first visit a service worker keeps the page; it refreshes itself when online.
+* **Languages**: all words live in one object (`UK` in `web/listen_template.html`); add another next to it and open
+  `listen.html?lang=xx`. Only Ukrainian exists now.
+* **Testing**: `listen.html?now=2026-12-09 14:07:00` pins the clock.
+
+### Publishing (once) and the weekly refresh
+
+1. Repository **Settings -> Pages -> Build and deployment -> Source: GitHub Actions**.
+2. Push to `main` (or run the "Build and publish" workflow by hand). `.github/workflows/pages.yml` then builds
+   14 days back and 120 days ahead, **checks** the data (`scripts/check_site.py`; a bad build is not deployed, the old
+   site stays online) and publishes `index.html` and `listen.html`.
+3. It repeats **every Monday**. The site is at `https://<user>.github.io/<repo>/listen.html`.
+4. On the iPhone, open that address in **Safari** -> Share -> **Add to Home Screen**.
+
+Notes: GitHub pauses scheduled workflows in a repository with no activity for 60 days (it sends a notice; re-enable
+under Actions, or push any commit). The data window (120 days) leaves time for that. Another place: edit the
+`LOCATION_*` variables at the top of `pages.yml`.
+
 ## Rolling archive
 
 `archive/<preset>_<lat>_<lon>.csv` (one per preset), updated on every run: past days are **frozen**, today and future days are

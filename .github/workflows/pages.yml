@@ -1,0 +1,78 @@
+# Builds the calendar, the tithi list and the phone page (listen.html) and publishes them to GitHub Pages.
+# Runs every Monday (so the data window keeps moving), on every push to main, and on demand.
+#
+# One-time setup: repository Settings -> Pages -> Build and deployment -> Source: "GitHub Actions".
+name: Build and publish
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 4 * * 1"          # Mondays 04:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  LOCATION_LAT: "52.2297"          # Warsaw; change here for another place
+  LOCATION_LON: "21.0122"
+  LOCATION_TZ: "Europe/Warsaw"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Cache the Skyfield ephemeris (17 MB)
+        uses: actions/cache@v4
+        with:
+          path: data
+          key: de421-v1
+
+      - name: Install dependencies
+        run: |
+          python -m pip install uv
+          uv sync --no-dev
+
+      - name: Build (14 days back, 120 days ahead)
+        run: |
+          START=$(TZ="$LOCATION_TZ" date -d '14 days ago' +%F)
+          uv run python main.py --start "$START" --days 135 --no-archive \
+            --output-dir output --html web/index.html --listen web/listen.html
+
+      - name: Check the data before publishing
+        run: uv run python scripts/check_site.py web/listen.html --min-back 10 --min-forward 100 --tz "$LOCATION_TZ"
+
+      - name: Assemble the site
+        run: |
+          mkdir site
+          cp web/index.html web/listen.html web/sw.js web/manifest.webmanifest web/icon-*.png site/
+          touch site/.nojekyll
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
