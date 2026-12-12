@@ -9,10 +9,13 @@ LOCATION_LON = "21.0122"
 LOCATION_TZ = "Europe/Warsaw"
 
 [tasks.setup]
-description = "Install project dependencies into virtual environment"
-run = "uv pip install -r pyproject.toml"
+description = "Install project dependencies (incl. dev) into the virtual environment"
+run = "uv sync"
 
 [tasks.calc]
 description = "Run Vedic hygiene calendar generator"
 run = ".venv/bin/python main.py"
 
+[tasks.test]
+description = "Run tests"
+run = "uv run pytest"
