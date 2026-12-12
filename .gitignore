@@ -9,7 +9,9 @@ __pycache__/
 # Other
 .DS_Store
 output/
+
 # Generated pages (built by main.py / the Pages workflow)
 web/index.html
 web/listen.html
 site/
+archive/
