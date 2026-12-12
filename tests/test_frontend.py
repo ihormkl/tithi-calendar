@@ -106,3 +106,49 @@ def test_outside_range_and_show_all_and_routing(tmp_path):
         assert pg.locator("#view-cal").is_hidden()
     finally:
         browser.close(); pw.stop()
+
+
+def test_list_has_no_when_column_and_marks_the_full_moon(tmp_path):
+    f = page_file(tmp_path)
+    pw, browser, pg = browser_page(tmp_path)
+    try:
+        # sit just before a Purnima so that its row and the "next full moon" line are on screen
+        pg.goto(url(f, "2026-12-09 14:07:00"))
+        pg.wait_for_selector("tr.cur")
+        headers = pg.locator("thead th").all_inner_texts()
+        assert "When" not in headers and headers[:3] == ["Tithi", "Begins", "Ends"], headers
+        assert pg.locator("td.when").count() == 0
+        pg.click("#showall")
+        purnimas = pg.evaluate("TITHIS.filter(t => t.tithi_number === 15).length")
+        assert pg.locator(".fmtag").count() == purnimas >= 2
+        row = pg.locator("tr", has=pg.locator(".fmtag")).first
+        assert "full moon peak" in row.inner_text()
+        nxt = pg.evaluate("FULL.find(f => f.t > nowWall()).stamp")
+        assert "Next full moon (peak)" in pg.inner_text("#nowbody")
+        assert nxt[11:16] in pg.inner_text("#nowbody")                            # its time is shown
+        assert "(in " in pg.locator("#nowbody .now-next div").last.inner_text()    # with a live countdown
+    finally:
+        browser.close(); pw.stop()
+
+
+def test_calendar_shows_full_moon_peak_in_cell_strip_and_panel(tmp_path):
+    f = page_file(tmp_path)
+    pw, browser, pg = browser_page(tmp_path)
+    try:
+        pg.goto(url(f, hash_=""))
+        pg.wait_for_selector(".cell")
+        stamp = pg.evaluate("FULL[1].stamp")                                       # a full moon well inside the data
+        date_, hhmm = stamp[:10], stamp[11:16]
+        pg.evaluate(f"mi = months.indexOf('{date_[:7]}'); renderGrid()")
+        cell = pg.locator(f'.cell[data-date="{date_}"]')
+        assert cell.locator(".peak").count() == 1 and cell.locator(".pt").inner_text() == hhmm
+        assert f"full moon at {hhmm}" in cell.get_attribute("aria-label")
+        assert pg.locator(".cell .peak").count() == pg.evaluate(f"FULL.filter(f => f.date.startsWith('{date_[:7]}')).length")
+        assert pg.locator(".strip .fm").count() >= 1                                # the peak is also marked on the tithi bar
+        cell.click()
+        assert "Full moon (peak)" in pg.inner_text("#sheet") and hhmm in pg.inner_text("#sheet")
+        other = pg.locator(".cell:not(:has(.peak))").first                          # a day without a peak has no such row
+        other.click()
+        assert "Full moon (peak)" not in pg.inner_text("#sheet")
+    finally:
+        browser.close(); pw.stop()

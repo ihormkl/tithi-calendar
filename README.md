@@ -106,6 +106,13 @@ One self-contained file. Switch presets at the top. Under every week a bar shows
 hatching for a skipped (kshaya) tithi, arrows where a tithi continues into the next week. Click a bar to select
 the day under the pointer; the side panel lists every tithi of that day with its times.
 
+#### Full moon peak
+
+The exact moment of the full moon (Moon exactly opposite the Sun, elongation 180 degrees) is the **end of Purnima
+(tithi 15)**, so it is not a separate calculation. The calendar shows it as a small circle with the time in the day's
+cell, as a circle on the tithi bar at that instant, and as "Full moon (peak)" in the day panel. In the tithi list the
+Purnima row is tagged "full moon peak", and the card shows the next one. (The new moon peak is the end of tithi 30.)
+
 ### Tithi list (live)
 
 `web/index.html#list` (or the "Tithi list" button) answers "which tithi is it now, when did it start, when does it
@@ -113,6 +120,7 @@ end, when do the next ones begin". A card shows the current tithi with a per-sec
 the next two starts, and a "Copy answer" button that puts a ready sentence on the clipboard. Below, a table of
 tithis in time order with the current row highlighted; at the exact moment a tithi ends the highlight moves
 to the next row and the window slides on its own. "Show all" expands the whole calculated range.
+The card also shows the next **full moon peak** with a countdown.
 The clock follows the time zone of the calculation (`LOCATION_TZ`), not the browser's.
 
 For screenshots or testing you can pin the clock: `web/index.html?now=2026-12-09 14:07:00#list` (wall time in
@@ -126,12 +134,17 @@ running right now; **Попередній / Наступний** step through al
 immediately; **Слухати** repeats; **Повернутися до сьогодні** appears once you have stepped away. For other tithis the
 words change accordingly ("Почнеться", "Закінчився"). When the running tithi ends, the screen moves on by itself (silently).
 
-* **Voice**: the phone's own speech synthesis (Web Speech API). Order: Ukrainian, then Russian, then Polish (the
-  Ukrainian text is then read with that voice's pronunciation, and the page says so). Install the Ukrainian voice:
-  Settings -> Accessibility -> Spoken Content -> Voices -> Ukrainian. Speech only starts after a tap (iOS rule).
+* **Voice and language**: the phone's own speech synthesis (Web Speech API). The page uses the first language that
+  has a voice on the phone: Ukrainian, then Russian, then Polish - and then switches **everything** to it (buttons,
+  labels and the spoken phrase), so a Russian voice never reads Ukrainian words. A short Ukrainian note for the
+  person holding the phone explains why ("Українського голосу немає, тому все російською..."). Install the Ukrainian
+  voice: Settings -> Accessibility -> Spoken Content -> Voices -> Ukrainian. Speech only starts after a tap (iOS rule).
+  `?lang=ru` / `?lang=pl` / `?lang=uk` force a language (and require a voice for it).
 * **Offline**: after the first visit a service worker keeps the page; it refreshes itself when online.
-* **Languages**: all words live in one object (`UK` in `web/listen_template.html`); add another next to it and open
-  `listen.html?lang=xx`. Only Ukrainian exists now.
+* **Languages**: Ukrainian, Russian and Polish packs (`UK`, `RU`, `PL` in `web/listen_template.html`): names of
+  numbers, case endings, dates, times, button texts. To add one, write a pack with the same keys and add it to `LANGS`.
+  The grammar of the Russian and Polish packs is pinned by tests (`tests/test_listen.py`), but only a native ear can
+  judge the result: tell me what sounds wrong.
 * **Testing**: `listen.html?now=2026-12-09 14:07:00` pins the clock.
 
 ### Publishing (once) and the weekly refresh

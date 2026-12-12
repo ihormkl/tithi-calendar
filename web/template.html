@@ -73,6 +73,11 @@ button { font: inherit; color: inherit; }
 .seg.cl::before, .seg.cr::after { position: absolute; opacity: .7; }
 .seg.cl::before { content: "\2039"; left: 4px; } .seg.cr::after { content: "\203a"; right: 4px; }
 .tick { position: absolute; bottom: 0; width: 2px; height: 5px; margin-left: -1px; background: var(--fair); border-radius: 1px; }
+.dayhead { display: flex; align-items: center; gap: 6px; }
+.peak { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.fmdot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--moon-lit); border: 1px solid var(--muted); vertical-align: middle; }
+.fm { position: absolute; top: 4px; width: 11px; height: 11px; margin-left: -6px; border-radius: 50%; background: var(--moon-lit); border: 1.5px solid var(--ink); z-index: 3; }
+.fmtag { margin-left: 8px; font-size: 11px; padding: 0 8px; border-radius: 99px; background: var(--moon-lit); color: #2a2410; border: 1px solid var(--line); font-weight: 600; white-space: nowrap; }
 .hint { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
 .hint i { display: inline-block; width: 2px; height: 9px; background: var(--fair); margin: 0 3px; vertical-align: middle; }
 
@@ -153,8 +158,8 @@ dt { color: var(--muted); } dd { margin: 0; text-align: right; font-variant-nume
   .ttable td { border: 0; padding: 0; white-space: normal; }
   .ttable td:first-child { grid-column: 1 / -1; }
   .ttable td[data-l]::before { content: attr(data-l); display: block; font-size: 11px; font-weight: 400; color: var(--muted); }
-  .ttable td.when { grid-column: 1 / -1; color: var(--muted); }
   .ttable tr.cur { box-shadow: inset 4px 0 0 var(--info); } .ttable tr.cur td:first-child { box-shadow: none; }
+  .peak .pt { display: none; }
   .nm { display: none; } .seg { font-size: 10.5px; padding: 0 4px; } .seg.cl { padding-left: 11px; } .seg.cr { padding-right: 11px; }
 }
 @media (prefers-reduced-motion: no-preference) { .sheet { transition: opacity .12s; } }
@@ -201,6 +206,10 @@ const wall = (stamp) => { const m = stamp.match(/(\d+)-(\d+)-(\d+)[ T](\d+):(\d+
 const dayNum = (ds) => { const [y, m, d] = ds.split("-").map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
 const isoOf = (n) => new Date(n * 86400000).toISOString().slice(0, 10);
 const TITHIS = (DATA.tithis || []).map((t) => ({ ...t, s: wall(t.tithi_start), e: wall(t.tithi_end) }));
+
+// Full moon peak = the instant the Moon is exactly opposite the Sun (elongation 180 deg) = the END of Purnima (tithi 15).
+const FULL = TITHIS.filter((t) => t.tithi_number === 15).map((t) => ({ stamp: t.tithi_end, date: t.tithi_end.slice(0, 10), t: t.e }));
+const fullOn = new Map(FULL.map((f) => [f.date, f]));
 
 let P, byDate, ratingInfo, tagInfo;
 const tagsOf = (r) => (r.tags ? r.tags.split("; ") : []);
@@ -252,7 +261,12 @@ function stripHtml(d0, week) {
     const x = wall(c.r.udaya_sunrise) - d0;
     ticks += `<i class="tick" style="left:calc(${X(x)})"></i>`;
   }
-  return `<div class="strip" aria-hidden="true" data-d0="${isoOf(d0)}">${segs}${ticks}</div>`;
+  let moons = "";
+  for (const f of FULL) {
+    const x = f.t - d0;
+    if (x >= lo && x <= hi + 1) moons += `<i class="fm" style="left:calc(${X(x)})" title="Full moon (peak) ${fmtDT(f.stamp)}"></i>`;
+  }
+  return `<div class="strip" aria-hidden="true" data-d0="${isoOf(d0)}">${segs}${ticks}${moons}</div>`;
 }
 
 function renderGrid() {
@@ -269,11 +283,12 @@ function renderGrid() {
   while (cells.length % 7) cells.push(null);
   const cellHtml = ({ key, d, r }) => {
     const dim = $("only").checked && !marked(r) ? " dim" : "";
-    const tags = tagsOf(r), tone = cellTone(r);
+    const tags = tagsOf(r), tone = cellTone(r), fm = fullOn.get(key);
+    const peak = fm ? `<span class="peak" title="Full moon (peak) ${hm(fm.stamp)}"><i class="fmdot"></i><span class="pt">${hm(fm.stamp)}</span></span>` : "";
     const text = ratingTone(r) !== "plain" ? nice(r.overall_rating) : (tags[0] || "");
     return `<button class="cell t-${tone}${dim}${key === todayStr ? " today" : ""}" data-date="${key}" aria-pressed="${key === selected}" ` +
-      `aria-label="${d} ${MONTHS[m - 1]}, ${nice(r.overall_rating)}, ${r.tithi_name}${tags.length ? ", " + tags.join(", ") : ""}">` +
-      `<span class="num">${d}</span>${moonSvg(r.tithi_number, 26)}<span class="lbl"><span class="full">${text}</span><span class="mark" aria-hidden="true">${MARK[tone]}</span></span></button>`;
+      `aria-label="${d} ${MONTHS[m - 1]}, ${nice(r.overall_rating)}, ${r.tithi_name}${tags.length ? ", " + tags.join(", ") : ""}${fm ? ", full moon at " + hm(fm.stamp) : ""}">` +
+      `<span class="dayhead"><span class="num">${d}</span>${peak}</span>${moonSvg(r.tithi_number, 26)}<span class="lbl"><span class="full">${text}</span><span class="mark" aria-hidden="true">${MARK[tone]}</span></span></button>`;
   };
   const base = Date.UTC(y, m - 1, 1) / 86400000 - lead;            // Monday of the first row
   let html = "";
@@ -294,6 +309,7 @@ function renderSheet() {
   const tags = tagsOf(r);
   const rows = [["Sunrise", hm(r.udaya_sunrise)], ["Sunset", r.following_sunset ? hm(r.following_sunset) : "none"],
     ["Tithi begins", r.tithi_start.slice(5, 16)], ["Tithi ends", r.tithi_end.slice(5, 16)]];
+  if (fullOn.has(r.date)) rows.push(["Full moon (peak)", hm(fullOn.get(r.date).stamp)]);
   if (usable(r)) rows.push(["Usable window", r.auspicious_time.replace(/:00(?= |$)/g, "")]);
   if (r.weekday_status != null) rows.push(["Weekday", nice(r.weekday_status)]);
   if (r.tithi_favorable != null) rows.push(["Tithi favorable", r.tithi_favorable ? "Yes" : "No"]);
@@ -352,7 +368,7 @@ function setPreset(i) {
 
 $("sub").textContent = `Based on the tithi and weekday at sunrise. Calculated ${meta.generated_at}.`;
 $("hint").innerHTML = TITHIS.length
-  ? 'Bar under each week: tithis in time order, one column = one day (00:00\u201324:00). <i></i> sunrise. Hatched = skipped tithi (kshaya).' : "";
+  ? 'Bar under each week: tithis in time order, one column = one day (00:00\u201324:00). <i></i> sunrise. Hatched = skipped tithi (kshaya). <span class="fmdot"></span> full moon peak.' : "";
 $("prev").onclick = () => { mi--; renderGrid(); };
 $("next").onclick = () => { mi++; renderGrid(); };
 $("only").onchange = renderGrid;
@@ -410,14 +426,16 @@ function renderNow(w) {
     box.innerHTML = `<p class="empty">The current time is outside the calculated range (${fmtDT(TITHIS[0].tithi_start)} \u2013 ${fmtDT(TITHIS[n - 1].tithi_end)}). Run main.py again to refresh it.</p>`;
     return;
   }
-  const t = TITHIS[cur], up = TITHIS.slice(cur + 1, cur + 3);
+  const t = TITHIS[cur], up = TITHIS.slice(cur + 1, cur + 3), nf = FULL.find((f) => f.t > w);
+  const nextLines = up.map((u, i) =>
+    `<div>${i ? "Then" : "Next"}: <b>${u.tithi_name}</b> begins <b>${fmtDT(u.tithi_start)}</b> <span class="muted" data-until="${u.s}"></span></div>`).join("") +
+    (nf ? `<div>Next full moon (peak): <b>${fmtDT(nf.stamp)}</b> <span class="muted" data-until="${nf.t}"></span></div>` : "");
   box.innerHTML = `<div class="now-main">${moonSvg(t.tithi_number, 56)}<div>
       <div class="now-name">${t.tithi_name}<small>tithi ${t.tithi_number}</small></div>
       <div class="now-times">began <b>${fmtDT(t.tithi_start)}</b> \u00b7 ends <b>${fmtDT(t.tithi_end)}</b></div>
       <div class="countdown">ends in <b id="cd"></b></div>
       <div class="progress"><i id="prog"></i></div></div></div>
-    ${up.length ? `<div class="now-next">${up.map((u, i) =>
-      `<div>${i ? "Then" : "Next"}: <b>${u.tithi_name}</b> begins <b>${fmtDT(u.tithi_start)}</b> <span class="muted" data-until="${u.s}"></span></div>`).join("")}</div>` : ""}`;
+    ${nextLines ? `<div class="now-next">${nextLines}</div>` : ""}`;
 }
 
 function renderList() {
@@ -430,9 +448,8 @@ function renderList() {
     return `<tr class="${i === cur ? "cur" : past ? "past" : ""}${t.kshaya ? " ks" : ""}"${i === cur ? ' aria-current="true"' : ""}>` +
       `<td><span class="tn">${moonSvg(t.tithi_number, 22)}<span>${t.tithi_name}</span><small>${t.tithi_number}</small>` +
       `${i === cur ? '<span class="nowbadge">NOW</span>' : ""}${t.kshaya ? '<span class="tag">skipped</span>' : ""}</span></td>` +
-      `<td data-l="Begins" title="${t.tithi_start}">${fmtDT(t.tithi_start)}</td><td data-l="Ends" title="${t.tithi_end}">${fmtDT(t.tithi_end)}</td>` +
-      `<td class="opt">${hhmm(t.duration_hours)}</td><td class="opt">${sunriseCell(t)}</td>` +
-      `<td class="when" data-s="${t.s}" data-e="${t.e}"></td></tr>`;
+      `<td data-l="Begins" title="${t.tithi_start}">${fmtDT(t.tithi_start)}</td><td data-l="Ends" title="${t.tithi_end}">${fmtDT(t.tithi_end)}${t.tithi_number === 15 ? '<span class="fmtag">full moon peak</span>' : ""}</td>` +
+      `<td class="opt">${hhmm(t.duration_hours)}</td><td class="opt">${sunriseCell(t)}</td></tr>`;
   }).join("");
   const more = $("showall");
   more.hidden = n <= 12;
@@ -450,10 +467,6 @@ function updateLive(w) {
     $("prog").style.width = `${Math.min(100, Math.max(0, ((w - t.s) / (t.e - t.s)) * 100))}%`;
   }
   for (const el of document.querySelectorAll("[data-until]")) el.textContent = `(in ${fmtDur(+el.dataset.until - w)})`;
-  for (const td of document.querySelectorAll("#tbody td[data-s]")) {
-    const s = +td.dataset.s, e = +td.dataset.e;
-    td.textContent = w >= e ? "ended" : w >= s ? `ends in ${fmtDur(e - w)}` : `in ${fmtDur(s - w)}`;
-  }
 }
 
 function tick() {
@@ -511,7 +524,7 @@ if (TITHIS.length) {
     <div class="now"><div class="now-top"><div id="clock" class="clock"></div><button type="button" id="copy" class="copy">Copy answer</button></div>
       <div id="nowbody"></div></div>
     <div class="tablewrap"><table class="ttable"><caption class="sr">Tithis in time order</caption>
-      <thead><tr><th>Tithi</th><th>Begins</th><th>Ends</th><th class="opt">Length</th><th class="opt">Sunrise day</th><th>When</th></tr></thead>
+      <thead><tr><th>Tithi</th><th>Begins</th><th>Ends</th><th class="opt">Length</th><th class="opt">Sunrise day</th></tr></thead>
       <tbody id="tbody"></tbody></table></div>
     <button type="button" id="showall" class="more"></button>
     <p class="hint">All times local (${meta.timezone}). Hover a time for seconds.</p>`;

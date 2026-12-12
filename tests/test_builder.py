@@ -168,3 +168,20 @@ def test_timeline_agrees_with_calendar():
             assert day["skipped_tithis"] in kshaya_names
     assert tl["kshaya"].any()
     assert (tl["udaya_dates"].dropna().str.count(",") >= 1).any()        # a vriddhi tithi owns two dates
+
+
+def test_full_moon_peak_is_the_end_of_purnima():
+    """The frontend shows the end of tithi 15 as the full moon peak: there the Moon is exactly opposite the Sun."""
+    from shaucha.astro import wrap180
+    from shaucha.timeutil import dt_to_jd
+
+    tl = timeline(days=70)
+    purnimas = tl[tl["tithi_number"] == 15]
+    assert len(purnimas) >= 2
+    for _, row in purnimas.iterrows():
+        end = datetime.strptime(row["tithi_end"], "%Y-%m-%d %H:%M:%S").replace(tzinfo=LOC.tz)
+        assert abs(wrap180(ENGINE.elongation(dt_to_jd(end)) - 180.0)) < 0.001
+    new_moons = tl[tl["tithi_number"] == 30]
+    for _, row in new_moons.iterrows():                          # and the end of tithi 30 is the new moon
+        end = datetime.strptime(row["tithi_end"], "%Y-%m-%d %H:%M:%S").replace(tzinfo=LOC.tz)
+        assert abs(wrap180(ENGINE.elongation(dt_to_jd(end)))) < 0.001
